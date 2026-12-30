@@ -106,6 +106,17 @@ object SettingsLabels {
         return rawOptions.map { key -> key to getAccentColorLabel(context, key) }
     }
 
+    fun getThemeLabel(context: Context, themeKey: String): String = when (themeKey.lowercase()) {
+        Config.THEME_SYSTEM, "sistema" -> context.getString(R.string.settings_theme_system)
+        Config.THEME_LIGHT, "claro" -> context.getString(R.string.settings_theme_light)
+        Config.THEME_DARK, "oscuro" -> context.getString(R.string.settings_theme_dark)
+        else -> themeKey
+    }
+
+    fun getThemeOptions(context: Context, rawOptions: List<String>): List<Pair<String, String>> {
+        return rawOptions.map { key -> key to getThemeLabel(context, key) }
+    }
+
     fun getLanguageLabel(lang: String): String {
         return LocaleHelper.getDisplayName(lang)
     }

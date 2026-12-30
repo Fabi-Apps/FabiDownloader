@@ -27,6 +27,7 @@ import com.fabian.downloader.ui.AppSettings
 import com.fabian.downloader.ui.components.AppIcons
 import com.fabian.downloader.ui.components.PlaylistBatchView
 import com.fabian.downloader.ui.components.getPlatformIconAndColor
+import com.fabian.downloader.ui.components.resolveReadablePlatformColor
 import com.fabian.downloader.ui.theme.LocalFabiColors
 import com.fabian.downloader.ui.viewmodels.MainViewModel
 import kotlinx.coroutines.CancellationException
@@ -35,6 +36,13 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+private enum class ShareViewMode {
+    LOADING,
+    ERROR,
+    PLAYLIST,
+    CONTENT
+}
 
 fun extractUrl(text: String): String {
     val regex = Regex("""https?://[^\s]+""")
@@ -213,7 +221,9 @@ fun SharePopupScreen(
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val platformInfo = remember(cleanUrl) { getPlatformIconAndColor(cleanUrl, Config.FORMAT_MP4) }
-    val platformColor = platformInfo.second
+    val platformColor = remember(platformInfo.second, fColors.sheet, fColors.accent) {
+        resolveReadablePlatformColor(platformInfo.second, fColors.sheet, fColors.accent)
+    }
     val platformIcon = platformInfo.first
 
     val handleClose: () -> Unit = remember(onClose) {
@@ -270,18 +280,21 @@ fun SharePopupScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            val currentViewMode = when {
+                isLoading -> ShareViewMode.LOADING
+                errorMsg != null -> ShareViewMode.ERROR
+                extractedPlaylist != null -> ShareViewMode.PLAYLIST
+                else -> ShareViewMode.CONTENT
+            }
+
             Crossfade(
-                targetState = Quadruple(isLoading, errorMsg, extractedPlaylist, extractedVideo),
+                targetState = currentViewMode,
                 label = "PopupContentState"
-            ) { state ->
-                val loading = state.first
-                val error = state.second
-                val playlist = state.third
-                val video = state.fourth
-                when {
-                    loading -> LoadingStateView(platformColor, cleanUrl)
-                    error != null -> ErrorStateView(
-                        errorMsg = error,
+            ) { mode ->
+                when (mode) {
+                    ShareViewMode.LOADING -> LoadingStateView(platformColor, cleanUrl)
+                    ShareViewMode.ERROR -> ErrorStateView(
+                        errorMsg = errorMsg ?: ctx.getString(R.string.share_error_analyze),
                         onRetry = {
                             isLoading = true
                             errorMsg = null
@@ -295,14 +308,19 @@ fun SharePopupScreen(
                             onClose()
                         }
                     )
-                    playlist != null -> PlaylistBatchView(
-                        playlist = playlist,
-                        onStartBatchDownload = { selectedItems, quality, format ->
-                            viewModel.downloadBatch(selectedItems, quality, format)
-                            showDownloadStartedDialog = true
+                    ShareViewMode.PLAYLIST -> {
+                        val playlist = extractedPlaylist
+                        if (playlist != null) {
+                            PlaylistBatchView(
+                                playlist = playlist,
+                                onStartBatchDownload = { selectedItems, quality, format ->
+                                    viewModel.downloadBatch(selectedItems, quality, format)
+                                    showDownloadStartedDialog = true
+                                }
+                            )
                         }
-                    )
-                    else -> {
+                    }
+                    ShareViewMode.CONTENT -> {
                         extractedVideo.let { vid ->
                             Column {
                                 VideoMetadataHeader(vid, platformIcon, platformColor, cleanUrl)

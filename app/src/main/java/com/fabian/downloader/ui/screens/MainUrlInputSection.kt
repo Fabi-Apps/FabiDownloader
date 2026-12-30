@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fabian.downloader.R
 import com.fabian.downloader.ui.components.AppIcons
+import com.fabian.downloader.ui.components.resolveReadablePlatformColor
 import com.fabian.downloader.ui.theme.FabiColors
 import com.fabian.downloader.utils.ToastUtils
 import kotlinx.coroutines.CoroutineScope
@@ -53,11 +54,35 @@ fun MainUrlInputSection(
         visible = searchBarVisible,
         enter = fadeIn(tween(300, easing = FastOutSlowInEasing)) + slideInVertically(initialOffsetY = { 20 }, animationSpec = tween(300, easing = FastOutSlowInEasing))
     ) {
-        Box(
+        val platformTint = remember(detectedPlatform, colors.cardSecondary, colors.accent, colors.textSecondary) {
+            if (detectedPlatform != null) {
+                resolveReadablePlatformColor(detectedPlatform.color, colors.cardSecondary, colors.accent)
+            } else {
+                colors.textSecondary
+            }
+        }
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 12.dp)
+                .heightIn(min = 54.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.cardSecondary)
+                .border(
+                    width = 1.5.dp,
+                    color = if (detectedPlatform != null) platformTint.copy(alpha = 0.45f) else colors.border,
+                    shape = RoundedCornerShape(16.dp)
+                )
+                .padding(start = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
+            Icon(
+                imageVector = if (detectedPlatform != null) detectedPlatform.icon else AppIcons.Link,
+                contentDescription = null,
+                tint = platformTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
             BasicTextField(
                 value = query,
                 onValueChange = { raw ->
@@ -75,23 +100,14 @@ fun MainUrlInputSection(
                     fontWeight = FontWeight.Normal
                 ),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(colors.cardSecondary)
-                    .border(
-                        width = 1.5.dp,
-                        color = if (detectedPlatform != null) detectedPlatform.color.copy(alpha = 0.4f) else colors.border,
-                        shape = RoundedCornerShape(16.dp)
-                    )
+                    .weight(1f)
+                    .padding(vertical = 12.dp)
                     .testTag("submit_link_input"),
                 singleLine = true,
                 cursorBrush = SolidColor(colors.accent),
                 decorationBox = { innerTextField ->
                     Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(start = 40.dp, end = if (query.isNotEmpty()) 122.dp else 86.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         if (query.isEmpty()) {
@@ -108,94 +124,72 @@ fun MainUrlInputSection(
                     }
                 }
             )
-
+            if (query.isNotEmpty()) {
+                IconButton(
+                    onClick = { onQueryChange("") },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("clear_link_button")
+                ) {
+                    Icon(
+                        imageVector = AppIcons.Clear,
+                        contentDescription = stringResource(R.string.main_clear_button),
+                        tint = colors.textSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+            }
             Box(
                 modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 14.dp)
-            ) {
-                Icon(
-                    imageVector = if (detectedPlatform != null) detectedPlatform.icon else AppIcons.Link,
-                    contentDescription = null,
-                    tint = if (detectedPlatform != null) detectedPlatform.color else colors.textSecondary,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                if (query.isNotEmpty()) {
-                    IconButton(
-                        onClick = { onQueryChange("") },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("clear_link_button")
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Clear,
-                            contentDescription = stringResource(R.string.main_clear_button),
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable {
-                            try {
-                                if (clipboardManager.hasPrimaryClip()) {
-                                    val clipData = clipboardManager.primaryClip
-                                    if (clipData != null && clipData.itemCount > 0) {
-                                        val clipText = clipData.getItemAt(0).text?.toString() ?: ""
-                                        if (clipText.isNotBlank()) {
-                                            val cleanUrl = com.fabian.downloader.utils.UrlUtils.extractUrlFromText(clipText)
-                                            if (cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) {
-                                                onQueryChange(cleanUrl)
-                                            } else if (!clipText.startsWith("===") && !clipText.contains('\n') && cleanUrl.contains('.')) {
-                                                onQueryChange(cleanUrl)
-                                            } else {
-                                                ToastUtils.show(ctx, ctx.getString(R.string.main_invalid_url_toast))
-                                            }
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        try {
+                            if (clipboardManager.hasPrimaryClip()) {
+                                val clipData = clipboardManager.primaryClip
+                                if (clipData != null && clipData.itemCount > 0) {
+                                    val clipText = clipData.getItemAt(0).text?.toString() ?: ""
+                                    if (clipText.isNotBlank()) {
+                                        val cleanUrl = com.fabian.downloader.utils.UrlUtils.extractUrlFromText(clipText)
+                                        if (cleanUrl.startsWith("http://") || cleanUrl.startsWith("https://")) {
+                                            onQueryChange(cleanUrl)
+                                        } else if (!clipText.startsWith("===") && !clipText.contains('\n') && cleanUrl.contains('.')) {
+                                            onQueryChange(cleanUrl)
+                                        } else {
+                                            ToastUtils.show(ctx, ctx.getString(R.string.main_invalid_url_toast))
                                         }
                                     }
                                 }
-                            } catch (_: Exception) {}
-                        }
-                        .testTag("paste_link_button"),
-                    contentAlignment = Alignment.Center
+                            }
+                        } catch (_: Exception) {}
+                    }
+                    .testTag("paste_link_button"),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.accentDim)
+                        .border(1.dp, colors.accentGlow, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.accentDim)
-                            .border(1.dp, colors.accentGlow, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Icon(
-                                imageVector = AppIcons.ContentPaste,
-                                contentDescription = stringResource(R.string.main_paste_button),
-                                tint = colors.accent,
-                                modifier = Modifier.size(12.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.main_paste_button),
-                                color = colors.accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        Icon(
+                            imageVector = AppIcons.ContentPaste,
+                            contentDescription = stringResource(R.string.main_paste_button),
+                            tint = colors.accent,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.main_paste_button),
+                            color = colors.accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
                     }
                 }
             }

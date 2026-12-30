@@ -5,9 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -52,7 +49,13 @@ fun DownloadsOptionBottomSheet(
         containerColor = colors.card,
         dragHandle = { BottomSheetDefaults.DragHandle(color = colors.textMuted) }
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 32.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp)
+        ) {
             if (menuRecord.isCompleted) {
                 // Completed Options
                 Row(
@@ -259,36 +262,55 @@ fun DownloadsConvertDialog(
                 )
                 Spacer(Modifier.height(12.dp))
 
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(3),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.heightIn(max = 188.dp)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(formats) { fmt ->
-                        val isSelected = selectedFormat.equals(fmt, ignoreCase = true)
-                        val isCurrent = record.format.equals(fmt, ignoreCase = true)
-                        Surface(
-                            onClick = { if (!isConverting) selectedFormat = fmt },
-                            shape = RoundedCornerShape(12.dp),
-                            color = when {
-                                isSelected -> colors.accentDim
-                                isCurrent -> colors.cardSecondary.copy(alpha = 0.5f)
-                                else -> colors.cardSecondary
-                            },
-                            border = when {
-                                isSelected -> BorderStroke(1.5.dp, colors.accent)
-                                else -> BorderStroke(1.dp, colors.border)
-                            },
-                            modifier = Modifier.heightIn(min = 48.dp)
+                    formats.chunked(3).forEach { rowFormats ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                Text(
-                                    text = fmt,
-                                    color = if (isSelected) colors.accent else if (isCurrent) colors.textMuted else colors.textPrimary,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 13.sp
-                                )
+                            rowFormats.forEach { fmt ->
+                                val isSelected = selectedFormat.equals(fmt, ignoreCase = true)
+                                val isCurrent = record.format.equals(fmt, ignoreCase = true)
+                                Surface(
+                                    onClick = { if (!isConverting && !isCurrent) selectedFormat = fmt },
+                                    enabled = !isConverting && !isCurrent,
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = when {
+                                        isSelected -> colors.accentDim
+                                        isCurrent -> colors.cardSecondary.copy(alpha = 0.5f)
+                                        else -> colors.cardSecondary
+                                    },
+                                    border = when {
+                                        isSelected -> BorderStroke(1.5.dp, colors.accent)
+                                        else -> BorderStroke(1.dp, colors.border)
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .heightIn(min = 48.dp)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp)
+                                    ) {
+                                        Text(
+                                            text = fmt,
+                                            color = when {
+                                                isSelected -> colors.accent
+                                                isCurrent -> colors.textMuted
+                                                else -> colors.textPrimary
+                                            },
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                            repeat(3 - rowFormats.size) {
+                                Spacer(modifier = Modifier.weight(1f))
                             }
                         }
                     }

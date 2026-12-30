@@ -3,8 +3,26 @@ package com.fabian.downloader.ui.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.fabian.downloader.configs.Config
+
+fun resolveReadablePlatformColor(
+    platformColor: Color,
+    surfaceColor: Color,
+    fallback: Color
+): Color {
+    val pLum = platformColor.luminance()
+    val sLum = surfaceColor.luminance()
+    val contrast = (maxOf(pLum, sLum) + 0.05f) / (minOf(pLum, sLum) + 0.05f)
+    if (contrast >= 2.6f) return platformColor
+    return if (sLum < 0.5f) {
+        if (pLum < 0.08f) fallback else lerp(platformColor, Color.White, 0.45f)
+    } else {
+        if (pLum > 0.85f) fallback else lerp(platformColor, Color(0xFF0F172A), 0.48f)
+    }
+}
 
 fun getPlatformIconAndColor(url: String, format: String): Pair<ImageVector, Color> {
     val lowerUrl = url.lowercase()

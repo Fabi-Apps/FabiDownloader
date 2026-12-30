@@ -30,6 +30,7 @@ import com.fabian.downloader.ui.components.AppIcons
 import com.fabian.downloader.ui.components.MediaThumbnail
 import com.fabian.downloader.ui.components.getPlatformIconAndColor
 import com.fabian.downloader.ui.components.isAudioFormat
+import com.fabian.downloader.ui.components.resolveReadablePlatformColor
 import com.fabian.downloader.ui.theme.fabiColors
 import com.fabian.downloader.utils.YtdlpParser
 
@@ -53,15 +54,15 @@ fun MobileDownloadedItem(
     val C_white = fColors.textPrimary
     val C_gray1 = fColors.textSecondary
 
-    val cleanTitle = remember(record.title) {
+    val failedPrefix = stringResource(R.string.downloads_failed_prefix)
+    val cleanTitle = remember(record.title, failedPrefix) {
         var t = record.title
-        while (t.startsWith("Fallo: ") || t.startsWith("Failed: ") || t.startsWith(Config.STATUS_FAILED_PREFIX)) {
-            t = if (t.startsWith("Fallo: ")) {
-                t.substringAfter("Fallo: ")
-            } else if (t.startsWith("Failed: ")) {
-                t.substringAfter("Failed: ")
-            } else {
-                t.substringAfter(Config.STATUS_FAILED_PREFIX)
+        while (t.startsWith("Fallo: ") || t.startsWith("Failed: ") || t.startsWith(Config.STATUS_FAILED_PREFIX) || (failedPrefix.isNotEmpty() && t.startsWith(failedPrefix))) {
+            t = when {
+                t.startsWith("Fallo: ") -> t.substringAfter("Fallo: ")
+                t.startsWith("Failed: ") -> t.substringAfter("Failed: ")
+                failedPrefix.isNotEmpty() && t.startsWith(failedPrefix) -> t.substringAfter(failedPrefix)
+                else -> t.substringAfter(Config.STATUS_FAILED_PREFIX)
             }
         }
         t
@@ -70,7 +71,9 @@ fun MobileDownloadedItem(
         getPlatformIconAndColor(record.url, record.format)
     }
     val platformIcon = platformInfo.first
-    val platformColor = platformInfo.second
+    val platformColor = remember(platformInfo.second, C_card, C_accent) {
+        resolveReadablePlatformColor(platformInfo.second, C_card, C_accent)
+    }
 
     Surface(
         shape = RoundedCornerShape(22.dp),
@@ -127,15 +130,19 @@ fun MobileDownloadedItem(
                     )
 
                     if (AppSettings.showQualityBadge) {
+                        val badgeText = remember(record.quality, record.format) {
+                            if (record.quality.isNotBlank()) "${record.quality} • ${record.format}" else record.format
+                        }
                         Surface(
                             color = platformColor.copy(alpha = 0.12f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = "${record.quality} • ${record.format}", 
+                                text = badgeText,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = platformColor,
+                                maxLines = 1,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }

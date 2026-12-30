@@ -113,6 +113,8 @@ private val DarkColorScheme = darkColorScheme(
 private val LightColorScheme = lightColorScheme(
     primary = Color(0xFF007B8F),
     onPrimary = Color.White,
+    primaryContainer = Color(0xFF007B8F).copy(alpha = 0.14f),
+    onPrimaryContainer = Color(0xFF005C6B),
     secondary = Color(0xFF1D4ED8),
     onSecondary = Color.White,
     tertiary = Color(0xFF0F766E),
@@ -122,7 +124,11 @@ private val LightColorScheme = lightColorScheme(
     onBackground = Color(0xFF0F172A),
     surfaceVariant = Color(0xFFF1F5F9),
     onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFFCBD5E1)
+    outline = Color(0xFFCBD5E1),
+    error = Red,
+    onError = Color.White,
+    errorContainer = Red.copy(alpha = 0.12f),
+    onErrorContainer = Color(0xFF991B1B)
 )
 
 @Composable
@@ -205,11 +211,7 @@ fun MyApplicationTheme(
         )
     }
 
-    val effectiveAccent = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        colorScheme.primary
-    } else {
-        colorScheme.primary
-    }
+    val effectiveAccent = colorScheme.primary
 
     val baseFabiColors = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (darkTheme) {

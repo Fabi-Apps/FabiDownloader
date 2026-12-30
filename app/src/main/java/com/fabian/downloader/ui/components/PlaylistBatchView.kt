@@ -7,7 +7,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -77,27 +79,27 @@ fun PlaylistBatchView(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                val rawBrandColor = remember(playlist.brandColorHex, fColors.accent) {
+                    try {
+                        Color(android.graphics.Color.parseColor(playlist.brandColorHex))
+                    } catch (_: Exception) {
+                        fColors.accent
+                    }
+                }
+                val brandTint = remember(rawBrandColor, fColors.card, fColors.accent) {
+                    resolveReadablePlatformColor(rawBrandColor, fColors.card, fColors.accent)
+                }
                 Box(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            try {
-                                Color(android.graphics.Color.parseColor(playlist.brandColorHex)).copy(alpha = 0.2f)
-                            } catch (e: Exception) {
-                                Color(0xFF7B61FF).copy(alpha = 0.2f)
-                            }
-                        ),
+                        .background(brandTint.copy(alpha = 0.16f)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = AppIcons.PlaylistPlay,
                         contentDescription = null,
-                        tint = try {
-                            Color(android.graphics.Color.parseColor(playlist.brandColorHex))
-                        } catch (e: Exception) {
-                            Color(0xFF7B61FF)
-                        },
+                        tint = brandTint,
                         modifier = Modifier.size(28.dp)
                     )
                 }
@@ -105,12 +107,12 @@ fun PlaylistBatchView(
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Surface(
-                            shape = RoundedCornerShape(4.dp),
-                            color = Color(0xFF7B61FF).copy(alpha = 0.15f)
+                            shape = RoundedCornerShape(6.dp),
+                            color = fColors.accentDim
                         ) {
                             Text(
                                 text = stringResource(R.string.playlist_badge, playlist.items.size),
-                                color = Color(0xFF9E8BFF),
+                                color = fColors.accent,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
@@ -186,7 +188,8 @@ fun PlaylistBatchView(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(horizontal = 6.dp)
                     ) {
                         Icon(
                             imageVector = icon,
@@ -198,7 +201,9 @@ fun PlaylistBatchView(
                             text = label,
                             color = if (isSelected) onAccentColor else fColors.textPrimary,
                             fontSize = 12.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -208,7 +213,9 @@ fun PlaylistBatchView(
         Spacer(modifier = Modifier.height(8.dp))
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             qualityOptions.forEach { q ->
@@ -243,29 +250,27 @@ fun PlaylistBatchView(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable {
-                    if (isAllSelected) {
-                        selectedItemIds.clear()
-                    } else {
-                        selectedItemIds.clear()
-                        selectedItemIds.addAll(playlist.items.map { it.id })
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                        if (isAllSelected) {
+                            selectedItemIds.clear()
+                        } else {
+                            selectedItemIds.clear()
+                            selectedItemIds.addAll(playlist.items.map { it.id })
+                        }
                     }
-                }
+                    .padding(end = 10.dp)
             ) {
                 Checkbox(
                     checked = isAllSelected,
-                    onCheckedChange = { checked ->
-                        if (checked) {
-                            selectedItemIds.clear()
-                            selectedItemIds.addAll(playlist.items.map { it.id })
-                        } else {
-                            selectedItemIds.clear()
-                        }
-                    },
+                    onCheckedChange = null,
                     colors = CheckboxDefaults.colors(
                         checkedColor = fColors.accent,
                         uncheckedColor = fColors.textMuted
-                    )
+                    ),
+                    modifier = Modifier.padding(horizontal = 8.dp)
                 )
                 Text(
                     text = if (isAllSelected) stringResource(R.string.playlist_unselect_all) else stringResource(R.string.playlist_select_all),
@@ -329,9 +334,7 @@ fun PlaylistBatchView(
                     ) {
                         Checkbox(
                             checked = isChecked,
-                            onCheckedChange = { checked ->
-                                if (checked) selectedItemIds.add(item.id) else selectedItemIds.remove(item.id)
-                            },
+                            onCheckedChange = null,
                             colors = CheckboxDefaults.colors(
                                 checkedColor = fColors.accent,
                                 uncheckedColor = fColors.textMuted

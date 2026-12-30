@@ -46,7 +46,6 @@ fun DownloadSettingsContent(
     var showAudioFormatDialog by remember { mutableStateOf(false) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showThreadsDialog by remember { mutableStateOf(false) }
-    var showSimultaneousDialog by remember { mutableStateOf(false) }
     var showCustomArgsDialog by remember { mutableStateOf(false) }
     var showUserAgentDialog by remember { mutableStateOf(false) }
     var showClipboardDialog by remember { mutableStateOf(false) }
@@ -58,7 +57,6 @@ fun DownloadSettingsContent(
     var showBatteryLowActionDialog by remember { mutableStateOf(false) }
 
     val threadOptions = listOf("1", "3", "5", "8", "10", "12", "16", "20")
-    val simultaneousOptions = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12")
 
     Column(
         modifier = Modifier.fillMaxSize()
@@ -71,7 +69,7 @@ fun DownloadSettingsContent(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
         ) {
             Column {
-                SettingItem(AppIcons.Palette, stringResource(R.string.settings_app_theme), trailing = AppSettings.themePreference) {
+                SettingItem(AppIcons.Palette, stringResource(R.string.settings_app_theme), trailing = SettingsLabels.getThemeLabel(context, AppSettings.themePreference)) {
                     showThemeDialog = true
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.12f), modifier = Modifier.padding(horizontal = 16.dp))
@@ -239,21 +237,26 @@ fun DownloadSettingsContent(
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         IconButton(
                             onClick = { if (AppSettings.maxConcurrentDownloads > 1) AppSettings.maxConcurrentDownloads-- },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Remove,
-                                contentDescription = "-",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Remove,
+                                    contentDescription = "-",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                         
                         Text(
@@ -267,17 +270,22 @@ fun DownloadSettingsContent(
                         
                         IconButton(
                             onClick = { if (AppSettings.maxConcurrentDownloads < 12) AppSettings.maxConcurrentDownloads++ },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            modifier = Modifier.size(48.dp)
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Add,
-                                contentDescription = "+",
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Add,
+                                    contentDescription = "+",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -364,15 +372,6 @@ fun DownloadSettingsContent(
                 onDismiss = { showThreadsDialog = false }
             )
         }
-        if (showSimultaneousDialog) {
-            SelectionDialog(stringResource(R.string.settings_max_simultaneous_short), simultaneousOptions, AppSettings.maxConcurrentDownloads.toString(),
-                onSelection = {
-                    AppSettings.maxConcurrentDownloads = it.toIntOrNull() ?: 2
-                    showSimultaneousDialog = false
-                },
-                onDismiss = { showSimultaneousDialog = false }
-            )
-        }
         if (showCustomArgsDialog) {
             InputDialog(
                 title = stringResource(R.string.settings_args_dialog_title),
@@ -404,7 +403,10 @@ fun DownloadSettingsContent(
             )
         }
         if (showThemeDialog) {
-            SelectionDialog(stringResource(R.string.settings_select_theme), AppSettings.themeOptions, AppSettings.themePreference,
+            KeyValueSelectionDialog(
+                title = stringResource(R.string.settings_select_theme),
+                items = SettingsLabels.getThemeOptions(context, AppSettings.themeOptions),
+                selectedKey = AppSettings.themePreference,
                 onSelection = {
                     AppSettings.themePreference = it
                     showThemeDialog = false

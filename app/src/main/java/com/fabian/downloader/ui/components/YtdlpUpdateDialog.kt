@@ -301,7 +301,6 @@ fun YtdlpUpdateDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(max = 140.dp)
                                 .background(colors.cardSecondary, RoundedCornerShape(10.dp))
                                 .border(1.dp, colors.border, RoundedCornerShape(10.dp))
                                 .padding(10.dp)

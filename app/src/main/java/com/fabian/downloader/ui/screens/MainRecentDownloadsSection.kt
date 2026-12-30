@@ -25,6 +25,7 @@ import com.fabian.downloader.ui.components.AppIcons
 import com.fabian.downloader.ui.components.MediaThumbnail
 import com.fabian.downloader.ui.components.getPlatformIconAndColor
 import com.fabian.downloader.ui.components.isAudioFormat
+import com.fabian.downloader.ui.components.resolveReadablePlatformColor
 import androidx.compose.ui.platform.LocalContext
 import com.fabian.downloader.ui.theme.FabiColors
 import com.fabian.downloader.utils.YtdlpParser
@@ -77,7 +78,7 @@ fun MainRecentDownloadsSection(
             recentDownloads.forEach { record ->
                 val platformInfo = getPlatformIconAndColor(record.url, record.format)
                 val platformIcon = platformInfo.first
-                val platformColor = platformInfo.second
+                val platformColor = resolveReadablePlatformColor(platformInfo.second, colors.card, colors.accent)
                 val isAudio = isAudioFormat(record.format)
 
                 Surface(

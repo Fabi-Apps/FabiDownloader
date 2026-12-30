@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,7 +18,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fabian.downloader.R
@@ -128,18 +131,19 @@ fun AppearanceSettingsSection(fColors: FabiColors) {
                         Box(
                             modifier = Modifier
                                 .weight(1f)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(if (isSelected) C_accent else Color.Transparent)
                                 .clickable {
                                     AppSettings.themePreference = modeKey
                                     themePreferenceState = modeKey
                                 }
-                                .padding(vertical = 10.dp),
+                                .padding(horizontal = 6.dp, vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
                                 Icon(
                                     imageVector = icon,
@@ -151,7 +155,9 @@ fun AppearanceSettingsSection(fColors: FabiColors) {
                                     text = label,
                                     color = if (isSelected) onAccentColor else C_white,
                                     fontSize = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
+                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -163,7 +169,18 @@ fun AppearanceSettingsSection(fColors: FabiColors) {
 
             // Dynamic Colors Material 3 Card
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .toggleable(
+                        value = dynamicColor,
+                        role = Role.Switch,
+                        onValueChange = {
+                            dynamicColor = it
+                            AppSettings.dynamicColor = it
+                        }
+                    )
+                    .padding(vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -206,10 +223,7 @@ fun AppearanceSettingsSection(fColors: FabiColors) {
                 }
                 Switch(
                     checked = dynamicColor,
-                    onCheckedChange = {
-                        dynamicColor = it
-                        AppSettings.dynamicColor = it
-                    },
+                    onCheckedChange = null,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = C_bg,
                         checkedTrackColor = C_accent,
