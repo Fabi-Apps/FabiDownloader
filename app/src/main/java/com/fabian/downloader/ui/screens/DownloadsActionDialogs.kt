@@ -263,7 +263,7 @@ fun DownloadsConvertDialog(
                     columns = GridCells.Fixed(3),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.heightIn(max = 160.dp)
+                    modifier = Modifier.heightIn(max = 188.dp)
                 ) {
                     items(formats) { fmt ->
                         val isSelected = selectedFormat.equals(fmt, ignoreCase = true)
@@ -280,7 +280,7 @@ fun DownloadsConvertDialog(
                                 isSelected -> BorderStroke(1.5.dp, colors.accent)
                                 else -> BorderStroke(1.dp, colors.border)
                             },
-                            modifier = Modifier.height(40.dp)
+                            modifier = Modifier.heightIn(min = 48.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                 Text(

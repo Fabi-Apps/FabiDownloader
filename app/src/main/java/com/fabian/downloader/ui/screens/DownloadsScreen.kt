@@ -2,6 +2,7 @@ package com.fabian.downloader.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -10,6 +11,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -17,6 +19,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -26,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -53,7 +57,7 @@ import com.fabian.downloader.utils.ToastUtils
 import kotlinx.coroutines.launch
 
 private enum class DownloadSortOrder { DATE, NAME, SIZE }
-private enum class DownloadFilterType { ALL, MUSIC, VIDEO }
+private enum class DownloadFilterType { ALL, MUSIC, VIDEO, IMAGE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,6 +114,10 @@ fun DownloadsScreen(
     var selectedIds by remember { mutableStateOf(setOf<Long>()) }
     val isSelectionMode = selectedIds.isNotEmpty()
     var itemToDelete by remember { mutableStateOf<Long?>(null) }
+    var showClearHistoryConfirm by remember { mutableStateOf(false) }
+    var showDeleteSelectedConfirm by remember { mutableStateOf(false) }
+    var isSearchActive by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
     var menuRecord by remember { mutableStateOf<DownloadRecord?>(null) }
     var recordToConvert by remember { mutableStateOf<DownloadRecord?>(null) }
     var errorToShow by remember { mutableStateOf<String?>(null) }
@@ -124,11 +132,7 @@ fun DownloadsScreen(
             val file = PathUtils.getDownloadFile(ctx, record.title, record.id, record.format)
             if (file.exists()) {
                 val uri = FileProvider.getUriForFile(ctx, "com.fabian.downloader.fileprovider", file)
-                val mimeType = when (record.format.uppercase()) {
-                    Config.FORMAT_MP4, Config.FORMAT_WEBM -> Config.MIME_VIDEO
-                    Config.FORMAT_JPG, Config.FORMAT_PNG, Config.FORMAT_WEBP, "JPEG" -> Config.MIME_IMAGE
-                    else -> Config.MIME_AUDIO
-                }
+                val mimeType = PathUtils.getMimeTypeCategory(record.format)
                 val intent = Intent(Intent.ACTION_SEND).apply {
                     putExtra(Intent.EXTRA_STREAM, uri)
                     type = mimeType
@@ -152,11 +156,7 @@ fun DownloadsScreen(
             val file = PathUtils.getDownloadFile(ctx, record.title, record.id, record.format)
             if (file.exists()) {
                 val uri = FileProvider.getUriForFile(ctx, "com.fabian.downloader.fileprovider", file)
-                val mimeType = when (record.format.uppercase()) {
-                    Config.FORMAT_MP4, Config.FORMAT_WEBM -> Config.MIME_VIDEO
-                    Config.FORMAT_JPG, Config.FORMAT_PNG, Config.FORMAT_WEBP, "JPEG" -> Config.MIME_IMAGE
-                    else -> Config.MIME_AUDIO
-                }
+                val mimeType = PathUtils.getMimeTypeCategory(record.format)
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, mimeType)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -221,8 +221,12 @@ fun DownloadsScreen(
                 onCancelSelection = { selectedIds = emptySet() },
                 onShareSelected = shareSelectedFiles,
                 onDeleteSelected = {
-                    selectedIds.forEach { viewModel.deleteDownload(it) }
-                    selectedIds = emptySet()
+                    if (AppSettings.confirmOnDelete) {
+                        showDeleteSelectedConfirm = true
+                    } else {
+                        selectedIds.forEach { viewModel.deleteDownload(it) }
+                        selectedIds = emptySet()
+                    }
                 },
                 accentDimColor = fColors.accentDim,
                 accentGlowColor = fColors.accentGlow,
@@ -245,14 +249,42 @@ fun DownloadsScreen(
                     modifier = Modifier.weight(1f)
                 )
 
+                IconButton(
+                    onClick = {
+                        isSearchActive = !isSearchActive
+                        if (!isSearchActive) searchQuery = ""
+                    },
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(if (isSearchActive) fColors.accentDim else fColors.cardSecondary, CircleShape)
+                        .testTag("search_downloads_button")
+                ) {
+                    Icon(
+                        imageVector = if (isSearchActive) AppIcons.Close else AppIcons.Search,
+                        contentDescription = stringResource(R.string.downloads_search_desc),
+                        tint = if (isSearchActive) fColors.accent else fColors.textSecondary
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+
                 if (pagerState.currentPage == 0) {
                     IconButton(
-                        onClick = { viewModel.clearCompletedDownloads() },
+                        onClick = {
+                            if (completed.isNotEmpty()) {
+                                if (AppSettings.confirmOnDelete) {
+                                    showClearHistoryConfirm = true
+                                } else {
+                                    viewModel.clearCompletedDownloads()
+                                }
+                            }
+                        },
+                        enabled = completed.isNotEmpty(),
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .background(fColors.cardSecondary, CircleShape)
+                            .testTag("clear_history_button")
                     ) {
-                        Icon(AppIcons.DeleteSweep, stringResource(R.string.downloads_clear_history), tint = fColors.textSecondary)
+                        Icon(AppIcons.DeleteSweep, stringResource(R.string.downloads_clear_history), tint = if (completed.isNotEmpty()) fColors.textSecondary else fColors.textMuted)
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                 }
@@ -262,8 +294,9 @@ fun DownloadsScreen(
                     IconButton(
                         onClick = { expanded = true },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(48.dp)
                             .background(fColors.cardSecondary, CircleShape)
+                            .testTag("sort_downloads_button")
                     ) {
                         Icon(AppIcons.Sort, stringResource(R.string.downloads_sort), tint = fColors.textSecondary)
                     }
@@ -303,6 +336,59 @@ fun DownloadsScreen(
                     }
                 }
             }
+
+            AnimatedVisibility(visible = isSearchActive) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.downloads_search_hint),
+                            color = fColors.textMuted,
+                            fontSize = 14.sp
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = AppIcons.Search,
+                            contentDescription = null,
+                            tint = fColors.textSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { searchQuery = "" },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Close,
+                                    contentDescription = stringResource(R.string.downloads_close_button),
+                                    tint = fColors.textSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = fColors.card,
+                        unfocusedContainerColor = fColors.card,
+                        focusedBorderColor = fColors.accent,
+                        unfocusedBorderColor = fColors.border,
+                        focusedTextColor = fColors.textPrimary,
+                        unfocusedTextColor = fColors.textPrimary,
+                        cursorColor = fColors.accent
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = 8.dp)
+                        .testTag("search_downloads_input")
+                )
+            }
         }
 
         Surface(
@@ -332,7 +418,7 @@ fun DownloadsScreen(
                         },
                         modifier = Modifier
                             .weight(1f)
-                            .height(40.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(12.dp),
                         color = fColors.accent.copy(alpha = animatedBgAlpha * 0.15f),
                         border = if (isSelected) BorderStroke(1.dp, fColors.accentGlow) else null,
@@ -357,13 +443,15 @@ fun DownloadsScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
                 DownloadFilterType.ALL to stringResource(R.string.downloads_filter_all),
                 DownloadFilterType.MUSIC to stringResource(R.string.downloads_filter_music),
-                DownloadFilterType.VIDEO to stringResource(R.string.downloads_filter_video)
+                DownloadFilterType.VIDEO to stringResource(R.string.downloads_filter_video),
+                DownloadFilterType.IMAGE to stringResource(R.string.downloads_filter_image)
             ).forEach { (type, label) ->
                 val isSelected = filterType == type
                 Surface(
@@ -371,7 +459,9 @@ fun DownloadsScreen(
                     shape = RoundedCornerShape(10.dp),
                     color = if (isSelected) fColors.accentDim else fColors.cardSecondary,
                     border = if (isSelected) BorderStroke(1.dp, fColors.accent) else BorderStroke(1.dp, fColors.border),
-                    modifier = Modifier.height(30.dp)
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .height(34.dp)
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
                         Text(
@@ -398,36 +488,31 @@ fun DownloadsScreen(
                 .weight(1f),
             verticalAlignment = Alignment.Top
         ) { page ->
-            val filteredCompleted = remember(completed, filterType) {
-                when (filterType) {
-                    DownloadFilterType.MUSIC -> completed.filter {
-                        it.format.equals(Config.FORMAT_MP3, true) ||
-                        it.format.equals(Config.FORMAT_M4A, true) ||
-                        it.format.equals(Config.FORMAT_OGG, true) ||
-                        it.format.equals(Config.FORMAT_WAV, true)
-                    }
-                    DownloadFilterType.VIDEO -> completed.filter {
-                        it.format.equals(Config.FORMAT_MP4, true) ||
-                        it.format.equals(Config.FORMAT_WEBM, true) ||
-                        it.format.equals("MKV", true)
-                    }
+            val normalizedQuery = remember(searchQuery) { searchQuery.trim().lowercase() }
+            val filteredCompleted = remember(completed, filterType, normalizedQuery) {
+                val byType = when (filterType) {
+                    DownloadFilterType.MUSIC -> completed.filter { PathUtils.isAudioFormat(it.format) }
+                    DownloadFilterType.VIDEO -> completed.filter { PathUtils.isVideoFormat(it.format) }
+                    DownloadFilterType.IMAGE -> completed.filter { PathUtils.isImageFormat(it.format) }
                     DownloadFilterType.ALL -> completed
                 }
+                if (normalizedQuery.isEmpty()) byType else byType.filter { rec ->
+                    rec.title.lowercase().contains(normalizedQuery) ||
+                        rec.format.lowercase().contains(normalizedQuery) ||
+                        rec.url.lowercase().contains(normalizedQuery)
+                }
             }
-            val filteredDownloading = remember(downloading, filterType) {
-                when (filterType) {
-                    DownloadFilterType.MUSIC -> downloading.filter {
-                        it.format.equals(Config.FORMAT_MP3, true) ||
-                        it.format.equals(Config.FORMAT_M4A, true) ||
-                        it.format.equals(Config.FORMAT_OGG, true) ||
-                        it.format.equals(Config.FORMAT_WAV, true)
-                    }
-                    DownloadFilterType.VIDEO -> downloading.filter {
-                        it.format.equals(Config.FORMAT_MP4, true) ||
-                        it.format.equals(Config.FORMAT_WEBM, true) ||
-                        it.format.equals("MKV", true)
-                    }
+            val filteredDownloading = remember(downloading, filterType, normalizedQuery) {
+                val byType = when (filterType) {
+                    DownloadFilterType.MUSIC -> downloading.filter { PathUtils.isAudioFormat(it.format) }
+                    DownloadFilterType.VIDEO -> downloading.filter { PathUtils.isVideoFormat(it.format) }
+                    DownloadFilterType.IMAGE -> downloading.filter { PathUtils.isImageFormat(it.format) }
                     DownloadFilterType.ALL -> downloading
+                }
+                if (normalizedQuery.isEmpty()) byType else byType.filter { rec ->
+                    rec.title.lowercase().contains(normalizedQuery) ||
+                        rec.format.lowercase().contains(normalizedQuery) ||
+                        rec.url.lowercase().contains(normalizedQuery)
                 }
             }
 
@@ -513,6 +598,7 @@ fun DownloadsScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
                                         .padding(vertical = 4.dp)
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable {
@@ -627,6 +713,91 @@ fun DownloadsScreen(
         onDismiss = { itemToDelete = null },
         colors = fColors
     )
+
+    if (showClearHistoryConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearHistoryConfirm = false },
+            containerColor = fColors.card,
+            title = {
+                Text(
+                    text = stringResource(R.string.downloads_clear_history_title),
+                    color = fColors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.downloads_clear_history_message),
+                    color = fColors.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.clearCompletedDownloads()
+                        showClearHistoryConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = fColors.error)
+                ) {
+                    Text(
+                        text = stringResource(R.string.downloads_clear_history),
+                        color = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearHistoryConfirm = false }) {
+                    Text(
+                        text = stringResource(R.string.downloads_cancel_button),
+                        color = fColors.textSecondary
+                    )
+                }
+            }
+        )
+    }
+
+    if (showDeleteSelectedConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteSelectedConfirm = false },
+            containerColor = fColors.card,
+            title = {
+                Text(
+                    text = stringResource(R.string.downloads_delete_selected_title),
+                    color = fColors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.downloads_delete_selected_message, selectedIds.size),
+                    color = fColors.textSecondary
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        selectedIds.forEach { viewModel.deleteDownload(it) }
+                        selectedIds = emptySet()
+                        showDeleteSelectedConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = fColors.error)
+                ) {
+                    Text(
+                        text = stringResource(R.string.downloads_delete_button),
+                        color = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteSelectedConfirm = false }) {
+                    Text(
+                        text = stringResource(R.string.downloads_cancel_button),
+                        color = fColors.textSecondary
+                    )
+                }
+            }
+        )
+    }
 
     if (showSpeedSliderDialog) {
         SpeedSliderDialog(

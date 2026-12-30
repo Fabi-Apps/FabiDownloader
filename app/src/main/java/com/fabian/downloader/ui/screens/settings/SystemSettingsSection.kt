@@ -385,7 +385,7 @@ fun SystemSettingsSection(
                         if (copied) {
                             Toast.makeText(ctx, ctx.getString(R.string.settings_logs_copied), Toast.LENGTH_LONG).show()
                         } else {
-                            Toast.makeText(ctx, ctx.getString(R.string.settings_error_prefix, "clipboard"), Toast.LENGTH_SHORT).show()
+                            Toast.makeText(ctx, ctx.getString(R.string.settings_clipboard_error), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }

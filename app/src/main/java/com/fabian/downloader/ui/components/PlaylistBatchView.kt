@@ -166,8 +166,8 @@ fun PlaylistBatchView(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(12.dp))
                         .background(if (isSelected) fColors.accent else fColors.card)
                         .border(
                             1.dp,

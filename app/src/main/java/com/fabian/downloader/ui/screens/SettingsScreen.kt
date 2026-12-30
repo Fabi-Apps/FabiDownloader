@@ -9,6 +9,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -23,6 +24,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -320,6 +322,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                             val isSelected = category == selectedCategory
                             Box(
                                 modifier = Modifier
+                                    .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(if (isSelected) C_accent.copy(alpha = 0.15f) else C_card2)
                                     .border(1.5.dp, if (isSelected) C_accent else C_border, RoundedCornerShape(12.dp))
@@ -411,6 +414,11 @@ fun SettingsToggleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange
+            )
             .padding(14.dp, 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -446,7 +454,7 @@ fun SettingsToggleRow(
         Spacer(modifier = Modifier.width(8.dp))
         Switch(
             checked = checked,
-            onCheckedChange = onCheckedChange,
+            onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = bgColor,
                 checkedTrackColor = colorAccent,
@@ -468,12 +476,13 @@ fun SettingsRow(
     textColor: Color,
     grayColor: Color,
     card2Color: Color,
-    onClick: () -> Unit
+    isInteractive: Boolean = true,
+    onClick: () -> Unit = {}
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
+            .then(if (isInteractive) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(14.dp, 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -516,7 +525,9 @@ fun SettingsRow(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.End
             )
-            Icon(AppIcons.ChevronRight, null, tint = grayColor, modifier = Modifier.size(16.dp))
+            if (isInteractive) {
+                Icon(AppIcons.ChevronRight, null, tint = grayColor, modifier = Modifier.size(16.dp))
+            }
         }
     }
 }

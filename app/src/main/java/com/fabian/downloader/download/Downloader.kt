@@ -34,10 +34,30 @@ import com.fabian.downloader.util.DownloadUtil
 object Downloader {
 
     private const val TAG = "DownloadEngine"
+    private const val MAX_TRANSIENT_RETRIES_PER_LEVEL = 2
     private val engineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val lastOutputPaths = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private val MERGER_PATH_REGEX = Regex("""\[Merger\]\s+Merging formats into\s+"([^"]+)"""")
+    private val EXTRACT_AUDIO_REGEX = Regex("""\[ExtractAudio\]\s+Destination:\s+(.+)$""")
+    private val VIDEO_CONVERTOR_REGEX = Regex("""\[VideoConvertor\].*?Destination:\s+(.+)$""")
+    private val DOWNLOAD_DEST_REGEX = Regex("""\[download\]\s+Destination:\s+(.+)$""")
+    private val ALREADY_DOWNLOADED_REGEX = Regex("""\[download\]\s+(.+?)\s+has already been downloaded""")
+
+    fun consumeLastOutputPath(taskId: String): String? = lastOutputPaths.remove(taskId)
+
+    private fun extractOutputPath(line: String): String? {
+        val trimmed = line.trim()
+        MERGER_PATH_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { return it.trim() }
+        VIDEO_CONVERTOR_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { return it.trim() }
+        EXTRACT_AUDIO_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { return it.trim() }
+        ALREADY_DOWNLOADED_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { return it.trim() }
+        DOWNLOAD_DEST_REGEX.find(trimmed)?.groupValues?.getOrNull(1)?.let { return it.trim() }
+        return null
+    }
 
     /**
-     * Descarga una tarea con el motor de yt-dlp.
+     * Descarga una tarea con el motor de yt-dlp o descarga directa para imágenes HTTP.
      *
      * @return true si la descarga se completó; lanza excepción en caso contrario.
      * @throws CancellationException si la tarea fue pausada, cancelada o borrada.
@@ -49,29 +69,54 @@ object Downloader {
         customizer: ((com.yausername.youtubedl_android.YoutubeDLRequest) -> Unit)? = null,
         onProgress: (progress: Float, sizeText: String, speedText: String) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        MyApplication.getInstance().ensureInitialized()
-
         val connectionService = ConnectionService()
         var lastLine = ""
         var lastError: Throwable = Exception("Error en la descarga")
+        lastOutputPaths.remove(task.taskId)
 
-        // Imágenes: yt-dlp no gestiona descargas de imágenes; se preserva el
-        // comportamiento del motor anterior (fallo controlado, sin proceso).
-        val upperFormat = task.format.uppercase()
-        if (upperFormat == Config.FORMAT_JPG || upperFormat == Config.FORMAT_PNG ||
-            upperFormat == Config.FORMAT_WEBP || upperFormat == "JPEG"
-        ) {
-            Log.w(TAG, "Descarga de imágenes no soportada por el motor yt-dlp (taskId=${task.taskId})")
-            return@withContext false
+        // Imágenes: intentar descarga HTTP directa si es un enlace http/https válido.
+        if (com.fabian.downloader.utils.PathUtils.isImageFormat(task.format)) {
+            val isDirectHttp = task.url.startsWith("http://", ignoreCase = true) ||
+                task.url.startsWith("https://", ignoreCase = true)
+            if (isDirectHttp) {
+                try {
+                    val destFile = java.io.File(task.destFolder, "${task.fileNameWithoutExt}.${task.format.lowercase()}")
+                    val ok = com.fabian.downloader.services.SnapChunkDownloader.downloadDirectMedia(
+                        mediaUrl = task.url,
+                        destFolder = task.destFolder,
+                        fileNameWithoutExt = task.fileNameWithoutExt,
+                        format = task.format,
+                        processId = task.taskId
+                    ) { progress, sizeText, speedText ->
+                        onProgress(progress, sizeText, speedText)
+                    }
+                    if (ok && destFile.exists() && destFile.length() > 0L) {
+                        lastOutputPaths[task.taskId] = destFile.absolutePath
+                        return@withContext true
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.w(TAG, "Descarga directa de imagen falló (taskId=${task.taskId}): ${e.message}")
+                    lastError = e
+                }
+            }
+            val appCtx = try { MyApplication.getInstance() } catch (_: Exception) { null }
+            val msg = appCtx?.getString(com.fabian.downloader.R.string.downloads_error_image_unsupported)
+                ?: "No se pudo descargar la imagen desde este enlace"
+            throw Exception(Config.STATUS_FAILED_PREFIX + msg)
         }
+
+        MyApplication.getInstance().ensureInitialized()
 
         // Asegurar que no quede un proceso huérfano con el mismo id.
         destroyQuietly(task.taskId)
 
-        // Nivel 0 = motor por defecto de yt-dlp (como Seal).
-        // Nivel 1 = reintento con clientes alternativos de YouTube.
+        // Nivel 0 = motor por defecto de yt-dlp (aria2c si está listo).
+        // Nivel 1 = reintento con descargador nativo y clientes alternativos de YouTube.
         val maxLevels = if (AppSettings.autoRetry) 2 else 1
         var level = 0
+        var transientRetriesThisLevel = 0
 
         while (level < maxLevels) {
             throwIfCancelled()
@@ -81,7 +126,7 @@ object Downloader {
                 val request = TaskFactory.buildRequest(task, fallbackLevel = level, customizer = customizer)
 
                 onProgress(0f, Config.STATUS_CALCULATING, Config.STATUS_CONNECTING)
-                Log.i(TAG, "Iniciando descarga taskId=${task.taskId} (nivel=$level, url=${task.url})")
+                Log.i(TAG, "Iniciando descarga taskId=${task.taskId} (nivel=$level, reintento=$transientRetriesThisLevel, url=${task.url})")
 
                 var lastUiUpdate = 0L
                 var lastReportedProgress = -1f
@@ -93,6 +138,12 @@ object Downloader {
                 YoutubeDL.getInstance().execute(request, task.taskId) { rawProgress, _, line ->
                     lastLine = line
                     Log.d(TAG, "[${task.taskId}] $line")
+
+                    extractOutputPath(line)?.let { capturedPath ->
+                        if (capturedPath.isNotBlank()) {
+                            lastOutputPaths[task.taskId] = capturedPath
+                        }
+                    }
 
                     DownloadUtil.parseSpeed(line)?.let { lastDetectedSpeed = it }
                     DownloadUtil.parseSize(line)?.let { lastDetectedSize = it }
@@ -147,36 +198,33 @@ object Downloader {
                     }
                 }
 
-                // Éxito: salida limpia como Seal.
+                // Éxito: salida limpia.
                 destroyQuietly(task.taskId)
                 return@withContext true
             } catch (t: Throwable) {
                 lastError = t
-                // ----------------------------------------------------------------
-                // Cancelaciones (pausa/borrado desde la UI o notificaciones)
-                // ----------------------------------------------------------------
                 if (t is YoutubeDL.CanceledException) {
+                    lastOutputPaths.remove(task.taskId)
                     throw CancellationException("Descarga cancelada/pausada")
                 }
-                if (t is CancellationException) throw t
+                if (t is CancellationException) {
+                    lastOutputPaths.remove(task.taskId)
+                    throw t
+                }
                 if (!isActive) {
+                    lastOutputPaths.remove(task.taskId)
                     throw CancellationException("Descarga cancelada/pausada")
                 }
 
-                // ----------------------------------------------------------------
-                // Fallo: reintento del mismo nivel solo si es un error de red
-                // transitorio y se recupera la conectividad (espera breve).
-                // ----------------------------------------------------------------
                 destroyQuietly(task.taskId)
 
                 if (YtdlpErrorResolver.isFatalUnrecoverableError(t, lastLine)) {
+                    lastOutputPaths.remove(task.taskId)
                     Log.w(TAG, "Error irrecuperable (taskId=${task.taskId}): $lastLine")
                     throw failed(t, lastLine)
                 }
 
-                // Auto-sanado (comportamiento conservado del motor anterior):
-                // si el extractor/firma quedó desactualizado, verificar en segundo
-                // plano si existe una versión más nueva de yt-dlp y actualizarla.
+                // Auto-sanado en segundo plano si el extractor/firma quedó desactualizado.
                 if (YtdlpErrorResolver.isExtractorOrCipherError(t, lastLine)) {
                     try {
                         val appCtx = MyApplication.getInstance()
@@ -195,8 +243,9 @@ object Downloader {
                 val isNetworkOrTemporary = !connectionService.checkConnection() ||
                     YtdlpErrorResolver.isNetworkOrTemporaryError(t, lastLine)
 
-                if (isNetworkOrTemporary) {
-                    Log.w(TAG, "Error de red transitorio (taskId=${task.taskId}): ${t.message}")
+                if (isNetworkOrTemporary && transientRetriesThisLevel < MAX_TRANSIENT_RETRIES_PER_LEVEL) {
+                    transientRetriesThisLevel++
+                    Log.w(TAG, "Error de red transitorio (taskId=${task.taskId}, intento $transientRetriesThisLevel/$MAX_TRANSIENT_RETRIES_PER_LEVEL): ${t.message}")
                     var secondsWaited = 0
                     while (secondsWaited < 5 && !connectionService.checkConnection()) {
                         throwIfCancelled()
@@ -205,23 +254,23 @@ object Downloader {
                     }
                     if (connectionService.checkConnection()) {
                         onProgress(-1f, Config.STATUS_DOWNLOADING, Config.STATUS_RETRYING)
-                        delay(500)
-                        continue // Reintenta el MISMO nivel (resume con .part)
+                        delay(1500L * transientRetriesThisLevel)
+                        continue
                     }
                 }
 
-                // Sin reintento posible en este nivel: pasar al siguiente.
+                // Sin reintentos transitorios restantes en este nivel: pasar al siguiente.
                 if (level + 1 < maxLevels) {
-                    Log.w(TAG, "Nivel $level fallido (taskId=${task.taskId}). Pasando a nivel de reintento...")
+                    Log.w(TAG, "Nivel $level fallido (taskId=${task.taskId}). Pasando a nivel de reintento alternativo...")
                     onProgress(-1f, Config.STATUS_DOWNLOADING, Config.STATUS_RETRYING)
-                    delay(500)
+                    delay(800)
                 }
                 level++
+                transientRetriesThisLevel = 0
             }
         }
 
-        // Agotados todos los niveles: error con mensaje apto para el usuario,
-        // preservando la excepción original del último intento.
+        lastOutputPaths.remove(task.taskId)
         throw failed(lastError, lastLine)
     }
 

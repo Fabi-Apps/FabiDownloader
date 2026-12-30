@@ -11,7 +11,7 @@ import androidx.compose.runtime.Composable
 import android.app.Activity
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.platform.LocalContext
@@ -69,9 +69,9 @@ private val LightFabiColors = FabiColors(
     card = Color(0xFFFFFFFF),
     cardSecondary = Color(0xFFF1F5F9),
     border = Color(0xFFE2E8F0),
-    accent = AccentBlue,
-    accentDim = AccentBlue.copy(alpha = 0.12f),
-    accentGlow = AccentBlue.copy(alpha = 0.20f),
+    accent = Color(0xFF007B8F),
+    accentDim = Color(0xFF007B8F).copy(alpha = 0.12f),
+    accentGlow = Color(0xFF007B8F).copy(alpha = 0.24f),
     textPrimary = Color(0xFF0F172A),
     textSecondary = Color(0xFF475569),
     textMuted = Color(0xFF64748B),
@@ -111,16 +111,16 @@ private val DarkColorScheme = darkColorScheme(
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = Color(0xFF00B8D4),
+    primary = Color(0xFF007B8F),
     onPrimary = Color.White,
-    secondary = Color(0xFF2979FF),
+    secondary = Color(0xFF1D4ED8),
     onSecondary = Color.White,
-    tertiary = Color(0xFF00BFA5),
-    surface = Color(0xFFF1F5F9),
+    tertiary = Color(0xFF0F766E),
+    surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF0F172A),
     background = Color(0xFFF8FAFC),
     onBackground = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE2E8F0),
+    surfaceVariant = Color(0xFFF1F5F9),
     onSurfaceVariant = Color(0xFF475569),
     outline = Color(0xFFCBD5E1)
 )
@@ -164,18 +164,35 @@ fun MyApplicationTheme(
         }
         darkTheme -> {
             if (selectedAccent != null) {
+                val onAccent = if (selectedAccent.luminance() > 0.5f) Color(0xFF0A0A0C) else Color.White
                 DarkColorScheme.copy(
                     primary = selectedAccent,
+                    onPrimary = onAccent,
                     secondary = selectedAccent,
-                    primaryContainer = selectedAccent.copy(alpha = 0.15f)
+                    onSecondary = onAccent,
+                    primaryContainer = selectedAccent.copy(alpha = 0.16f),
+                    onPrimaryContainer = selectedAccent
                 )
             } else DarkColorScheme
         }
         else -> {
-             if (selectedAccent != null) {
+            if (selectedAccent != null) {
+                val lightAccent = if (selectedAccent.luminance() > 0.55f) {
+                    Color(
+                        red = selectedAccent.red * 0.62f,
+                        green = selectedAccent.green * 0.62f,
+                        blue = selectedAccent.blue * 0.62f,
+                        alpha = 1f
+                    )
+                } else {
+                    selectedAccent
+                }
+                val onAccent = if (lightAccent.luminance() > 0.5f) Color(0xFF0F172A) else Color.White
                 LightColorScheme.copy(
-                    primary = selectedAccent,
-                    secondary = selectedAccent
+                    primary = lightAccent,
+                    onPrimary = onAccent,
+                    secondary = lightAccent,
+                    onSecondary = onAccent
                 )
             } else LightColorScheme
         }
@@ -191,7 +208,7 @@ fun MyApplicationTheme(
     val effectiveAccent = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         colorScheme.primary
     } else {
-        selectedAccent ?: AccentBlue
+        colorScheme.primary
     }
 
     val baseFabiColors = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -252,7 +269,9 @@ fun MyApplicationTheme(
             val activity = view.context as? Activity
             val window = activity?.window
             if (window != null) {
-                WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+                val controller = WindowCompat.getInsetsController(window, view)
+                controller.isAppearanceLightStatusBars = !darkTheme
+                controller.isAppearanceLightNavigationBars = !darkTheme
             }
         }
     }

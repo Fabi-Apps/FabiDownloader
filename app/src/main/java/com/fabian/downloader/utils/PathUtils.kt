@@ -14,6 +14,54 @@ object PathUtils {
         cachedFolders.clear()
     }
 
+    fun isVideoFormat(format: String?): Boolean {
+        if (format.isNullOrBlank()) return false
+        val clean = format.trim().trimStart('.').lowercase()
+        return Config.VIDEO_EXTENSIONS.contains(clean)
+    }
+
+    fun isAudioFormat(format: String?): Boolean {
+        if (format.isNullOrBlank()) return false
+        val clean = format.trim().trimStart('.').lowercase()
+        return Config.AUDIO_EXTENSIONS.contains(clean)
+    }
+
+    fun isImageFormat(format: String?): Boolean {
+        if (format.isNullOrBlank()) return false
+        val clean = format.trim().trimStart('.').lowercase()
+        return Config.IMAGE_EXTENSIONS.contains(clean)
+    }
+
+    fun getMimeTypeCategory(format: String?): String = when {
+        isVideoFormat(format) -> Config.MIME_VIDEO
+        isImageFormat(format) -> Config.MIME_IMAGE
+        isAudioFormat(format) -> Config.MIME_AUDIO
+        else -> "*/*"
+    }
+
+    fun getExactMimeType(format: String?): String {
+        val ext = format?.trim()?.trimStart('.')?.lowercase().orEmpty()
+        return when (ext) {
+            "mp4" -> "video/mp4"
+            "webm" -> "video/webm"
+            "mkv" -> "video/x-matroska"
+            "avi" -> "video/x-msvideo"
+            "mov" -> "video/quicktime"
+            "flv" -> "video/x-flv"
+            "mp3" -> "audio/mpeg"
+            "m4a" -> "audio/mp4"
+            "aac" -> "audio/aac"
+            "flac" -> "audio/flac"
+            "opus" -> "audio/opus"
+            "ogg" -> "audio/ogg"
+            "wav" -> "audio/wav"
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            else -> "application/octet-stream"
+        }
+    }
+
     fun ensureFabiDirectories(context: Context) {
         try {
             val root = getRootFolder(context)
@@ -319,14 +367,10 @@ object PathUtils {
 
         for (item in allFiles) {
             val ext = item.extension.lowercase()
-            val isVideo = ext == "mp4" || ext == "webm" || ext == "mkv" || ext == "avi" || ext == "mov" || ext == "flv"
-            val isImage = ext == "jpg" || ext == "jpeg" || ext == "png" || ext == "webp"
-            val isAudio = ext == "mp3" || ext == "m4a" || ext == "ogg" || ext == "wav" || ext == "aac" || ext == "flac" || ext == "opus"
-
             val targetSubdir = when {
-                isVideo -> File(baseDownloadsDir, "video")
-                isImage -> File(baseDownloadsDir, "image")
-                isAudio -> File(baseDownloadsDir, "audio")
+                isVideoFormat(ext) -> File(baseDownloadsDir, "video")
+                isImageFormat(ext) -> File(baseDownloadsDir, "image")
+                isAudioFormat(ext) -> File(baseDownloadsDir, "audio")
                 else -> baseDownloadsDir
             }
             if (!targetSubdir.exists()) targetSubdir.mkdirs()
@@ -496,11 +540,9 @@ object PathUtils {
     }
  
     fun getDownloadFolder(context: Context, format: String): File {
-        val isVideo = format.equals(Config.FORMAT_MP4, ignoreCase = true) || format.equals(Config.FORMAT_WEBM, ignoreCase = true)
-        val isImage = format.equals(Config.FORMAT_JPG, ignoreCase = true) || format.equals(Config.FORMAT_PNG, ignoreCase = true) || format.equals(Config.FORMAT_WEBP, ignoreCase = true) || format.equals("JPEG", ignoreCase = true)
         val subfolderName = when {
-            isVideo -> "video"
-            isImage -> "image"
+            isVideoFormat(format) -> "video"
+            isImageFormat(format) -> "image"
             else -> "audio"
         }
         val relativeSubfolder = "${Config.PATH_ROOT_FOLDER}/downloads/$subfolderName"
@@ -651,19 +693,7 @@ object PathUtils {
             val docId = android.provider.DocumentsContract.getTreeDocumentId(treeUri)
             val parentDocUri = android.provider.DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
             val ext = sourceFile.extension.lowercase()
-            val mimeType = when (ext) {
-                "mp4" -> "video/mp4"
-                "webm" -> "video/webm"
-                "mkv" -> "video/x-matroska"
-                "mp3" -> "audio/mpeg"
-                "m4a" -> "audio/mp4"
-                "ogg" -> "audio/ogg"
-                "wav" -> "audio/wav"
-                "jpg", "jpeg" -> "image/jpeg"
-                "png" -> "image/png"
-                "webp" -> "image/webp"
-                else -> "application/octet-stream"
-            }
+            val mimeType = getExactMimeType(ext)
             val createdUri = android.provider.DocumentsContract.createDocument(
                 context.contentResolver,
                 parentDocUri,
@@ -702,8 +732,8 @@ object PathUtils {
         
         // 3. Fallback search in all possible historical locations (including legacy names)
         val storageRoot = Environment.getExternalStorageDirectory()
-        val isVideo = format.equals(Config.FORMAT_MP4, ignoreCase = true) || format.equals(Config.FORMAT_WEBM, ignoreCase = true)
-        val isImage = format.equals(Config.FORMAT_JPG, ignoreCase = true) || format.equals(Config.FORMAT_PNG, ignoreCase = true) || format.equals(Config.FORMAT_WEBP, ignoreCase = true) || format.equals("JPEG", ignoreCase = true)
+        val isVideo = isVideoFormat(format)
+        val isImage = isImageFormat(format)
         
         val capitalizedAppName = Config.APP_NAME_LOWER.replaceFirstChar { if (it.isLowerCase()) it.titlecase(java.util.Locale.getDefault()) else it.toString() }
         val subFolders = when {

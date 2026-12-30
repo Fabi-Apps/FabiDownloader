@@ -27,8 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.luminance
 import com.fabian.downloader.R
 import com.fabian.downloader.ui.components.AppIcons
+import com.fabian.downloader.ui.theme.fabiColors
 import java.util.Locale
 
 data class DownloadOption(
@@ -78,10 +80,11 @@ fun SectionDivider(
     label: String,
     icon: ImageVector
 ) {
+    val fColors = MaterialTheme.fabiColors
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 12.dp),
+            .padding(bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
@@ -91,21 +94,21 @@ fun SectionDivider(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = Color(0xFF8A8A96),
-                modifier = Modifier.size(13.dp)
+                tint = fColors.textSecondary,
+                modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
-                color = Color(0xFF8A8A96),
+                color = fColors.textSecondary,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 1.1.sp
+                letterSpacing = 1.0.sp
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
         HorizontalDivider(
             modifier = Modifier.weight(1f),
-            color = Color(0xFF242428),
+            color = fColors.border,
             thickness = 1.dp
         )
     }
@@ -119,26 +122,35 @@ fun OptionListItem(
     accentColor: Color,
     onClick: () -> Unit
 ) {
+    val fColors = MaterialTheme.fabiColors
+    val onAccentColor = if (accentColor.luminance() > 0.5f) Color(0xFF0A0A0C) else Color.White
+    val animatedBgColor by animateColorAsState(
+        targetValue = if (isSelected) accentColor.copy(alpha = 0.12f) else Color.Transparent,
+        animationSpec = tween(180, easing = FastOutSlowInEasing),
+        label = "optionBg"
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(12.dp))
+            .background(animatedBgColor)
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp, horizontal = 4.dp),
+            .padding(vertical = 10.dp, horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (isSelected) accentColor else Color(0xFFA0A0A0),
+            tint = if (isSelected) accentColor else fColors.textSecondary,
             modifier = Modifier.size(22.dp)
         )
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(14.dp))
 
         Text(
             text = option.title,
-            color = Color.White,
+            color = fColors.textPrimary,
             fontSize = 15.sp,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
             modifier = Modifier.weight(1f),
@@ -149,7 +161,7 @@ fun OptionListItem(
         if (option.sizeStr.isNotEmpty()) {
             Text(
                 text = option.sizeStr,
-                color = Color(0xFF888888),
+                color = fColors.textSecondary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Normal
             )
@@ -164,7 +176,7 @@ fun OptionListItem(
                     shape = CircleShape
                 )
                 .then(
-                    if (!isSelected) Modifier.border(1.5.dp, Color(0xFF555555), CircleShape) else Modifier
+                    if (!isSelected) Modifier.border(1.5.dp, fColors.textMuted, CircleShape) else Modifier
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -172,7 +184,7 @@ fun OptionListItem(
                 Icon(
                     imageVector = AppIcons.Check,
                     contentDescription = null,
-                    tint = Color.Black,
+                    tint = onAccentColor,
                     modifier = Modifier.size(14.dp)
                 )
             }
@@ -188,25 +200,28 @@ fun FormatRow(
     onSelect: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val fColors = MaterialTheme.fabiColors
+    val onPrimaryColor = if (MaterialTheme.colorScheme.primary.luminance() > 0.5f) Color(0xFF0A0A0C) else Color.White
     val animatedBgColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.08f) else Color.Transparent,
-        animationSpec = tween(250, easing = FastOutSlowInEasing),
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "rowBg"
     )
     val animatedBorderColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.25f) else Color.Transparent,
-        animationSpec = tween(250, easing = FastOutSlowInEasing),
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.30f) else Color.Transparent,
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "rowBorder"
     )
     val animatedScale by animateFloatAsState(
         targetValue = if (isSelected) 1.01f else 1f,
-        animationSpec = tween(250, easing = FastOutSlowInEasing),
+        animationSpec = tween(220, easing = FastOutSlowInEasing),
         label = "rowScale"
     )
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 48.dp)
             .graphicsLayer {
                 scaleX = animatedScale
                 scaleY = animatedScale
@@ -221,7 +236,7 @@ fun FormatRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (isSelected) MaterialTheme.colorScheme.primary else Color.Gray,
+            tint = if (isSelected) MaterialTheme.colorScheme.primary else fColors.textSecondary,
             modifier = Modifier.size(22.dp)
         )
 
@@ -230,7 +245,7 @@ fun FormatRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = option.title,
-                color = if (isSelected) Color.White else Color.LightGray,
+                color = if (isSelected) fColors.textPrimary else fColors.textSecondary,
                 fontSize = 14.sp,
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
             )
@@ -243,20 +258,20 @@ fun FormatRow(
                 ) {
                     Text(
                         text = ctx.getString(R.string.share_size),
-                        color = Color.Gray,
+                        color = fColors.textMuted,
                         fontSize = 11.sp
                     )
                     if (option.sizeStr == "X") {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_close),
                             contentDescription = stringResource(R.string.share_not_available),
-                            tint = Color(0xFFEF5350),
+                            tint = fColors.error,
                             modifier = Modifier.size(11.dp)
                         )
                     } else {
                         Text(
                             text = option.sizeStr,
-                            color = Color.Gray,
+                            color = fColors.textMuted,
                             fontSize = 11.sp
                         )
                     }
@@ -272,7 +287,7 @@ fun FormatRow(
                     shape = CircleShape
                 )
                 .then(
-                    if (!isSelected) Modifier.border(1.5.dp, Color.Gray, CircleShape) else Modifier
+                    if (!isSelected) Modifier.border(1.5.dp, fColors.textMuted, CircleShape) else Modifier
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -280,7 +295,7 @@ fun FormatRow(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_check),
                     contentDescription = null,
-                    tint = Color.Black,
+                    tint = onPrimaryColor,
                     modifier = Modifier.size(12.dp)
                 )
             }

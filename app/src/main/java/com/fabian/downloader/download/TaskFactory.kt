@@ -89,7 +89,7 @@ object TaskFactory {
                 // AUDIO: extracción con -x (estilo Seal addOptionsForAudioDownloads)
                 // ----------------------------------------------------------------
                 addOption("-x")
-                when (task.format.uppercase()) {
+                when (task.format.uppercase().trim()) {
                     Config.FORMAT_MP3 -> {
                         addOption("--audio-format", "mp3")
                         val defaultBitrateDigits = settings.defaultAudioBitrate.filter { it.isDigit() }.ifEmpty { "320" }
@@ -99,7 +99,18 @@ object TaskFactory {
                     }
                     Config.FORMAT_M4A -> {
                         addOption("--audio-format", "m4a")
-                        // Preset M4A de Seal: priorizar AAC nativo.
+                        DownloadUtil.buildAudioSorter(task.format)?.let { addOption("-S", it) }
+                    }
+                    Config.FORMAT_AAC -> {
+                        addOption("--audio-format", "aac")
+                        DownloadUtil.buildAudioSorter(task.format)?.let { addOption("-S", it) }
+                    }
+                    Config.FORMAT_FLAC -> {
+                        addOption("--audio-format", "flac")
+                        DownloadUtil.buildAudioSorter(task.format)?.let { addOption("-S", it) }
+                    }
+                    Config.FORMAT_OPUS -> {
+                        addOption("--audio-format", "opus")
                         DownloadUtil.buildAudioSorter(task.format)?.let { addOption("-S", it) }
                     }
                     Config.FORMAT_OGG -> addOption("--audio-format", "ogg")
@@ -137,26 +148,25 @@ object TaskFactory {
             // ------------------------------------------------------------------
             // Motor de descarga: aria2c (Seal) o fragmentos concurrentes seguros
             // ------------------------------------------------------------------
-            if (DownloadUtil.shouldUseAria2c()) {
+            if (DownloadUtil.shouldUseAria2c(fallbackLevel)) {
                 addOption("--downloader", DownloadUtil.ARIA2C_LIBRARY)
             } else {
                 addOption("--concurrent-fragments", DownloadUtil.safeConcurrentFragments())
             }
 
-            // ------------------------------------------------------------------
-            // Rutas: directorio de destino + plantilla con extensión real.
-            // FIX crítico: antes se usaba "<nombre>.downloading" sin %(ext)s,
-            // lo que producía archivos "titulo.downloading.mp4" difíciles de
-            // resolver y confundía al post-procesado. Ahora yt-dlp escribe
-            // directamente "titulo.mp4" y deja ".part" durante el proceso.
-            // ------------------------------------------------------------------
-            addOption("-o", "${task.destFolder.absolutePath}/${task.fileNameWithoutExt}${DownloadUtil.OUTPUT_TEMPLATE_SUFFIX}")
+            // Escapar '%' como '%%' en el nombre para evitar que yt-dlp lo interprete como variable de plantilla.
+            val safeTemplateBase = task.fileNameWithoutExt.replace("%", "%%")
+            addOption("-o", "${task.destFolder.absolutePath}/$safeTemplateBase${DownloadUtil.OUTPUT_TEMPLATE_SUFFIX}")
 
             // ------------------------------------------------------------------
             // Listas de reproducción
             // ------------------------------------------------------------------
             when (val typeInfo = task.type) {
-                is DownloadTask.TypeInfo.Playlist -> addOption("--playlist-items", typeInfo.index)
+                is DownloadTask.TypeInfo.Playlist -> {
+                    if (typeInfo.index > 0) {
+                        addOption("--playlist-items", typeInfo.index.toString())
+                    }
+                }
                 DownloadTask.TypeInfo.URL -> {
                     if (!settings.playlistEnabled) {
                         addOption("--no-playlist")
@@ -214,7 +224,7 @@ object TaskFactory {
                 addOption("--geo-bypass")
             }
 
-            addOption("--socket-timeout", "10")
+            addOption("--socket-timeout", "15")
             addOption("--retries", "3")
             addOption("--fragment-retries", "5")
             addOption("--extractor-retries", "2")

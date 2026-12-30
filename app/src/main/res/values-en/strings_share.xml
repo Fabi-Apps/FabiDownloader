@@ -22,7 +22,7 @@
     <string name="share_retry">Retry</string>
     <string name="share_quick_download">Quick Download</string>
     <string name="share_size">Size:</string>
-    <string name="share_started_title">Download started!</string>
+    <string name="share_started_title">Download started</string>
     <string name="share_started_subtitle">Your download has started in the background</string>
     <string name="share_not_now">Not now</string>
     <string name="share_view">View</string>

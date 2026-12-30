@@ -122,7 +122,8 @@ class DownloadManagerService private constructor(
         passedTitle: String? = null,
         passedThumbnailUrl: String? = null,
         existingId: Long? = null,
-        isForced: Boolean = false
+        isForced: Boolean = false,
+        resetProgress: Boolean = false
     ) {
         val url = com.fabian.downloader.pipeline.DownloadAssemblyLine.station1_cleanUrl(rawUrl)
         serviceScope.launch {
@@ -209,7 +210,7 @@ class DownloadManagerService private constructor(
                                     cleanTitle = cleanTitle.removePrefix(Config.STATUS_FAILED_PREFIX).trim()
                                 }
                                 val localThumb = PathUtils.saveThumbnail(application, existingRecord.thumbnailUrl, existingId)
-                                val cleanProgress = if (existingRecord.progress < 0) 0 else existingRecord.progress
+                                val cleanProgress = if (resetProgress || existingRecord.progress < 0) 0 else existingRecord.progress
                                 storageService.updateDownloadInfoWithThumbnail(existingId, cleanTitle, Config.STATUS_QUEUED, localThumb ?: existingRecord.thumbnailUrl)
                                 storageService.updateDownloadProgressAndSizeAndSpeed(existingId, cleanProgress, Config.STATUS_QUEUED, Config.STATUS_WAITING)
                             }
@@ -326,6 +327,7 @@ class DownloadManagerService private constructor(
         try {
             SnapChunkDownloader.cancelTask(id.toString())
             YoutubeDL.getInstance().destroyProcessById(id.toString())
+            YoutubeDL.getInstance().destroyProcessById("conv_$id")
         } catch (_: Exception) {}
 
         if (job != null) {
@@ -366,6 +368,7 @@ class DownloadManagerService private constructor(
             try {
                 SnapChunkDownloader.cancelTask(id.toString())
                 YoutubeDL.getInstance().destroyProcessById(id.toString())
+                YoutubeDL.getInstance().destroyProcessById("conv_$id")
             } catch (_: Exception) {}
             activeCalls[id]?.cancel()
             val job = activeJobs[id]
@@ -431,6 +434,7 @@ class DownloadManagerService private constructor(
         try {
             SnapChunkDownloader.cancelTask(id.toString())
             YoutubeDL.getInstance().destroyProcessById(id.toString())
+            YoutubeDL.getInstance().destroyProcessById("conv_$id")
         } catch (_: Exception) {}
 
         if (job != null) {
@@ -503,6 +507,7 @@ class DownloadManagerService private constructor(
         idsToReset.forEach { id ->
             try {
                 YoutubeDL.getInstance().destroyProcessById(id.toString())
+                YoutubeDL.getInstance().destroyProcessById("conv_$id")
                 notificationService.cancelProgressNotification(id.toInt())
             } catch (_: Exception) {}
         }

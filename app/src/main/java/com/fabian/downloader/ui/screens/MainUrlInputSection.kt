@@ -91,7 +91,7 @@ fun MainUrlInputSection(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(start = 40.dp, end = if (query.isNotEmpty()) 90.dp else 78.dp),
+                            .padding(start = 40.dp, end = if (query.isNotEmpty()) 122.dp else 86.dp),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         if (query.isEmpty()) {
@@ -125,31 +125,30 @@ fun MainUrlInputSection(
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .padding(end = 10.dp),
+                    .padding(end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 if (query.isNotEmpty()) {
                     IconButton(
                         onClick = { onQueryChange("") },
                         modifier = Modifier
-                            .size(24.dp)
+                            .size(48.dp)
                             .testTag("clear_link_button")
                     ) {
                         Icon(
                             imageVector = AppIcons.Clear,
                             contentDescription = stringResource(R.string.main_clear_button),
                             tint = colors.textSecondary,
-                            modifier = Modifier.size(14.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                     }
                 }
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.accentDim)
-                        .border(1.dp, colors.accentGlow, RoundedCornerShape(10.dp))
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             try {
                                 if (clipboardManager.hasPrimaryClip()) {
@@ -170,24 +169,33 @@ fun MainUrlInputSection(
                                 }
                             } catch (_: Exception) {}
                         }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .testTag("paste_link_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(colors.accentDim)
+                            .border(1.dp, colors.accentGlow, RoundedCornerShape(10.dp))
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Icon(
-                            imageVector = AppIcons.ContentPaste,
-                            contentDescription = stringResource(R.string.main_paste_button),
-                            tint = colors.accent,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = stringResource(R.string.main_paste_button),
-                            color = colors.accent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.ContentPaste,
+                                contentDescription = stringResource(R.string.main_paste_button),
+                                tint = colors.accent,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.main_paste_button),
+                                color = colors.accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
             }

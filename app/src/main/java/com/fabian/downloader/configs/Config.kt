@@ -232,12 +232,19 @@ object Config {
     // Media Formats
     const val FORMAT_MP4 = "MP4"
     const val FORMAT_MKV = "MKV"
+    const val FORMAT_AVI = "AVI"
+    const val FORMAT_MOV = "MOV"
+    const val FORMAT_FLV = "FLV"
     const val FORMAT_MP3 = "MP3"
     const val FORMAT_M4A = "M4A"
+    const val FORMAT_AAC = "AAC"
+    const val FORMAT_FLAC = "FLAC"
+    const val FORMAT_OPUS = "OPUS"
     const val FORMAT_WEBM = "WEBM"
     const val FORMAT_OGG = "OGG"
     const val FORMAT_WAV = "WAV"
     const val FORMAT_JPG = "JPG"
+    const val FORMAT_JPEG = "JPEG"
     const val FORMAT_PNG = "PNG"
     const val FORMAT_WEBP = "WEBP"
 
@@ -313,9 +320,10 @@ object Config {
     const val OUTPUT_TEMPLATE_EXT = ".%(ext)s"
 
     // Valid media file extensions
-    val VALID_EXTENSIONS = listOf("mp4", "mp3", "m4a", "webm", "ogg", "wav", "mkv", "jpg", "jpeg", "png", "webp", "aac", "flac", "opus")
+    val VALID_EXTENSIONS = listOf("mp4", "mp3", "m4a", "webm", "ogg", "wav", "mkv", "avi", "mov", "flv", "jpg", "jpeg", "png", "webp", "aac", "flac", "opus")
     val AUDIO_EXTENSIONS = listOf("mp3", "m4a", "aac", "flac", "opus", "wav", "ogg")
-    val VIDEO_EXTENSIONS = listOf("mp4", "mkv", "webm", "avi", "mov")
+    val VIDEO_EXTENSIONS = listOf("mp4", "mkv", "webm", "avi", "mov", "flv")
+    val IMAGE_EXTENSIONS = listOf("jpg", "jpeg", "png", "webp")
 
     // Windows-reserved filenames
     val RESERVED_FILENAMES = setOf(

@@ -18,9 +18,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.MaterialTheme
 import coil.compose.AsyncImage
 import com.fabian.downloader.R
 import com.fabian.downloader.services.ExtractionService
+import com.fabian.downloader.ui.theme.fabiColors
 import java.net.URI
 
 @Composable
@@ -31,6 +33,7 @@ fun VideoMetadataHeader(
     cleanUrl: String = ""
 ) {
     val ctx = LocalContext.current
+    val fColors = MaterialTheme.fabiColors
     val domainName = remember(cleanUrl, video.platformName) {
         try {
             val host = URI(cleanUrl).host
@@ -53,8 +56,8 @@ fun VideoMetadataHeader(
         Box(
             modifier = Modifier
                 .size(width = 96.dp, height = 58.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(Color(0xFF1E1E22)),
+                .clip(RoundedCornerShape(12.dp))
+                .background(fColors.cardSecondary),
             contentAlignment = Alignment.Center
         ) {
             if (!video.thumbnailUrl.isNullOrEmpty()) {
@@ -82,7 +85,7 @@ fun VideoMetadataHeader(
         ) {
             Text(
                 text = video.title,
-                color = Color.White,
+                color = fColors.textPrimary,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
@@ -94,7 +97,7 @@ fun VideoMetadataHeader(
 
             Text(
                 text = domainName,
-                color = Color(0xFF888888),
+                color = fColors.textSecondary,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Normal,
                 maxLines = 1,

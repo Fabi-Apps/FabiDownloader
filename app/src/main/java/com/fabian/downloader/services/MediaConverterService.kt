@@ -43,7 +43,7 @@ class MediaConverterService(private val context: Context) {
                 expectedOutputFile.delete()
             }
 
-            val request = YoutubeDLRequest("file://${inputFile.absolutePath}").apply {
+            val request = YoutubeDLRequest(android.net.Uri.fromFile(inputFile).toString()).apply {
                 addOption("--enable-file-urls")
                 addOption("--no-update")
                 addOption("--no-warnings")
@@ -107,7 +107,8 @@ class MediaConverterService(private val context: Context) {
                         }
                     }
                 }
-                addOption("-o", "${outputFolder.absolutePath}/$fileNameWithoutExt.%(ext)s")
+                val safeTemplateBase = fileNameWithoutExt.replace("%", "%%")
+                addOption("-o", "${outputFolder.absolutePath}/$safeTemplateBase.%(ext)s")
                 addOption("--no-cache-dir")
             }
 

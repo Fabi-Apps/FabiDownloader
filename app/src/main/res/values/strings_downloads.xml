@@ -41,7 +41,7 @@
     <string name="downloads_status_retrying">Reintentando...</string>
     <string name="downloads_status_completed">Completado</string>
     <string name="downloads_thumbnail">Miniatura</string>
-    <string name="downloads_error_extractor">Error interno del extractor (click para detalles)</string>
+    <string name="downloads_error_extractor">Error interno del extractor (toca para ver detalles)</string>
     <string name="downloads_error_denied">Acceso denegado por el sitio web</string>
     <string name="downloads_error_unavailable">Video no disponible o privado</string>
     <string name="downloads_error_incomplete">Error de conexión: Lectura incompleta</string>
@@ -106,6 +106,19 @@
     <string name="downloads_error_process_stuck">Proceso atascado</string>
     <string name="downloads_error_interrupted">Descarga interrumpida</string>
     <string name="downloads_error_access_denied">Acceso denegado (403)</string>
+    <string name="downloads_error_rate_limited">Demasiadas solicitudes al sitio. Espera unos minutos y vuelve a intentarlo</string>
+    <string name="downloads_error_not_found">El contenido no existe o fue eliminado</string>
+    <string name="downloads_error_geo_blocked">Este contenido no está disponible en tu región</string>
+    <string name="downloads_error_format_unavailable">El formato seleccionado no está disponible para este enlace</string>
+    <string name="downloads_error_image_unsupported">No se pudo descargar la imagen desde este enlace</string>
+    <string name="downloads_clear_history_title">Limpiar historial</string>
+    <string name="downloads_clear_history_message">¿Deseas quitar todas las descargas completadas del historial? Los archivos se conservarán en el dispositivo.</string>
+    <string name="downloads_search_hint">Buscar por título o formato</string>
+    <string name="downloads_search_desc">Buscar en la biblioteca</string>
+    <string name="downloads_error_view_details">Ver detalles</string>
+    <string name="downloads_delete_selected_title">Eliminar seleccionados</string>
+    <string name="downloads_delete_selected_message">¿Deseas eliminar los %1$d elementos seleccionados?</string>
+    <string name="downloads_speed_limit_hint">Toca para ajustar el límite de velocidad</string>
 
     <!-- Action labels -->
     <string name="downloads_action_open">Abrir</string>

@@ -16,7 +16,7 @@
     <string name="settings_update_engine">Update yt-dlp engine</string>
     <string name="settings_updating">Updating...</string>
     <string name="settings_update">Update</string>
-    <string name="settings_update_success">Updated successfully!</string>
+    <string name="settings_update_success">Updated successfully</string>
     <string name="settings_update_latest">Already on the latest version</string>
     <string name="settings_update_status">Status: %1$s</string>
     <string name="settings_update_error">Error updating: %1$s</string>
@@ -195,6 +195,7 @@
     <string name="settings_update_ytdlp_success">yt-dlp binary updated successfully</string>
     <string name="settings_update_ytdlp_error">Error updating yt-dlp binary</string>
     <string name="settings_logs_copied">Error logs copied to clipboard</string>
+    <string name="settings_clipboard_error">Could not copy to clipboard</string>
     <string name="settings_cat_downloads">Downloads</string>
     <string name="settings_cat_library">Library</string>
     <string name="settings_cat_appearance">Appearance</string>
@@ -237,7 +238,7 @@
     <string name="ytdlp_update_installed_version">Installed version</string>
     <string name="ytdlp_update_latest_version">Latest on GitHub</string>
     <string name="ytdlp_update_up_to_date">Download engine is up to date</string>
-    <string name="ytdlp_update_available">New version available!</string>
+    <string name="ytdlp_update_available">New version available</string>
     <string name="ytdlp_update_notes_title">Release Notes &amp; Changelog (GitHub)</string>
     <string name="ytdlp_update_btn_update">Update yt-dlp now</string>
     <string name="ytdlp_update_btn_reset">Reset to factory version</string>
@@ -247,8 +248,8 @@
     <string name="ytdlp_update_state_checking">Checking yt-dlp versions...</string>
     <string name="ytdlp_update_state_updating">Downloading &amp; hot-swapping yt-dlp...</string>
     <string name="ytdlp_update_state_resetting">Resetting engine to APK assets...</string>
-    <string name="ytdlp_update_success_msg">yt-dlp updated successfully!</string>
-    <string name="ytdlp_update_reset_success_msg">Engine successfully reset to APK binaries!</string>
+    <string name="ytdlp_update_success_msg">yt-dlp updated successfully.</string>
+    <string name="ytdlp_update_reset_success_msg">Engine successfully reset to APK binaries.</string>
     <string name="ytdlp_update_error_msg">Error during process: %1$s</string>
     <string name="settings_all_files_access">All files access</string>
     <string name="settings_permission_granted">Granted</string>

@@ -213,6 +213,13 @@ class DownloadExecutor(
             throw DownloadException(application.getString(R.string.downloads_error_generic))
         }
 
+        val reportedPath = com.fabian.downloader.download.Downloader.consumeLastOutputPath(id.toString())
+        if (!reportedPath.isNullOrBlank()) {
+            val reportedFile = File(reportedPath)
+            if (reportedFile.exists() && reportedFile.length() > 0L) {
+                return reportedFile
+            }
+        }
         return resolveDownloadedFile(destFolder, fileNameWithoutExt, spec.format)
             ?: throw DownloadException(application.getString(R.string.downloads_error_generic))
     }
@@ -290,7 +297,7 @@ class DownloadExecutor(
         var finalFile = actualFile
         var finalExt = ext
         val requestedExt = spec.format.uppercase().trim()
-        val isRequestedAudio = Config.AUDIO_EXTENSIONS.any { it.equals(requestedExt, ignoreCase = true) }
+        val isRequestedAudio = PathUtils.isAudioFormat(requestedExt)
 
         var needsAutoConversion = false
 
@@ -452,7 +459,11 @@ class DownloadExecutor(
         val lowerMsg = normalizedMsg.lowercase()
         val errorMsg = when {
             normalizedMsg.contains(Config.BOT_DETECTION_PATTERN, ignoreCase = true) ||
-                normalizedMsg.contains(Config.BOT_DETECTION_LOGIN, ignoreCase = true) -> {
+                lowerMsg.contains("login required") ||
+                lowerMsg.contains("please log in") ||
+                lowerMsg.contains("requires login") ||
+                lowerMsg.contains("sign in to confirm your age") ||
+                lowerMsg.contains("registered users") -> {
                 application.getString(R.string.downloads_error_requires_login)
             }
             // Excepción tipada:.storage específico
@@ -496,6 +507,7 @@ class DownloadExecutor(
         SnapChunkDownloader.cancelTask(id.toString())
         try {
             YoutubeDL.getInstance().destroyProcessById(id.toString())
+            YoutubeDL.getInstance().destroyProcessById("conv_$id")
         } catch (e: Exception) {
             Log.e(Config.TAG_DOWNLOAD_MANAGER, "Failed to destroy process in finally", e)
         }
@@ -541,6 +553,7 @@ class DownloadExecutor(
         SnapChunkDownloader.cancelTask(id.toString())
         try {
             YoutubeDL.getInstance().destroyProcessById(id.toString())
+            YoutubeDL.getInstance().destroyProcessById("conv_$id")
         } catch (e: Exception) {
             Log.w(Config.TAG_DOWNLOAD_MANAGER,
                 "No se pudo destruir el proceso $id durante parada por espacio", e)

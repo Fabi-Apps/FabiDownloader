@@ -25,7 +25,9 @@ import com.fabian.downloader.ui.components.AppIcons
 import com.fabian.downloader.ui.components.MediaThumbnail
 import com.fabian.downloader.ui.components.getPlatformIconAndColor
 import com.fabian.downloader.ui.components.isAudioFormat
+import androidx.compose.ui.platform.LocalContext
 import com.fabian.downloader.ui.theme.FabiColors
+import com.fabian.downloader.utils.YtdlpParser
 
 @Composable
 fun MainRecentDownloadsSection(
@@ -35,6 +37,7 @@ fun MainRecentDownloadsSection(
     onNavigateToDownloads: () -> Unit,
     onOpenFile: (DownloadRecord) -> Unit
 ) {
+    val ctx = LocalContext.current
     AnimatedVisibility(
         visible = contentVisible && recentDownloads.isNotEmpty(),
         enter = fadeIn(tween(300, easing = FastOutSlowInEasing)) + slideInVertically(
@@ -56,15 +59,19 @@ fun MainRecentDownloadsSection(
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary
                 )
-                Text(
-                    text = stringResource(R.string.main_view_all),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.accent,
+                TextButton(
+                    onClick = onNavigateToDownloads,
                     modifier = Modifier
-                        .clickable { onNavigateToDownloads() }
-                        .padding(4.dp)
-                )
+                        .heightIn(min = 48.dp)
+                        .testTag("recent_view_all_button")
+                ) {
+                    Text(
+                        text = stringResource(R.string.main_view_all),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.accent
+                    )
+                }
             }
 
             recentDownloads.forEach { record ->
@@ -119,7 +126,7 @@ fun MainRecentDownloadsSection(
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Surface(
-                                    color = if (isAudio) colors.accentDim else Color(0x112ECC71),
+                                    color = if (isAudio) colors.accentDim else colors.success.copy(alpha = 0.14f),
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
                                     Text(
@@ -130,17 +137,26 @@ fun MainRecentDownloadsSection(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
+                                val metaText = if (record.size.isNotBlank()) {
+                                    YtdlpParser.getLocalizedSize(ctx, record.size)
+                                } else if (record.isCompleted) {
+                                    stringResource(R.string.main_completed)
+                                } else {
+                                    stringResource(R.string.main_in_progress)
+                                }
                                 Text(
-                                    text = if (record.isCompleted) stringResource(R.string.main_completed) else stringResource(R.string.main_in_progress),
+                                    text = metaText,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = colors.textSecondary
+                                    color = colors.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                         Icon(
-                            imageVector = AppIcons.CheckCircle,
-                            contentDescription = stringResource(R.string.main_completed),
-                            tint = colors.success,
+                            imageVector = AppIcons.ChevronRight,
+                            contentDescription = stringResource(R.string.downloads_action_open),
+                            tint = colors.textMuted,
                             modifier = Modifier.size(20.dp)
                         )
                     }

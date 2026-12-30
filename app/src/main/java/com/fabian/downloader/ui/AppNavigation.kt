@@ -34,6 +34,9 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.NavType
 import androidx.navigation.navArgument
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.semantics.Role
+import com.fabian.downloader.configs.Config
 import com.fabian.downloader.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,6 +52,17 @@ fun FabiDownloaderApp(
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
     val snackbarHostState = remember { SnackbarHostState() }
+    val allDownloads by database.downloadDao().getAllDownloads()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val activeDownloadsCount by remember(allDownloads) {
+        derivedStateOf {
+            allDownloads.count { rec ->
+                !rec.isCompleted &&
+                    !rec.speed.startsWith("FAILED", ignoreCase = true) &&
+                    !rec.title.startsWith(Config.STATUS_FAILED_PREFIX)
+            }
+        }
+    }
 
     LaunchedEffect(startOnDownloads, initialPage, currentRoute) {
         if (startOnDownloads && currentRoute != null) {
@@ -119,6 +133,12 @@ fun FabiDownloaderApp(
                                 label = "railItemScale"
                             )
 
+                            val animatedIconColor by animateColorAsState(
+                                targetValue = if (isSelected) C_accent else C_gray1,
+                                animationSpec = tween(200),
+                                label = "railIconColor"
+                            )
+
                             NavigationRailItem(
                                 selected = isSelected,
                                 onClick = {
@@ -131,18 +151,36 @@ fun FabiDownloaderApp(
                                     }
                                 },
                                 icon = {
-                                    Box(
-                                        modifier = Modifier.graphicsLayer {
-                                            scaleX = animatedScale
-                                            scaleY = animatedScale
-                                        },
-                                        contentAlignment = Alignment.Center
+                                    BadgedBox(
+                                        badge = {
+                                            if (screen == Screen.Downloads && activeDownloadsCount > 0) {
+                                                Badge(
+                                                    containerColor = C_accent,
+                                                    contentColor = MaterialTheme.colorScheme.onPrimary
+                                                ) {
+                                                    Text(
+                                                        text = if (activeDownloadsCount > 99) "99+" else activeDownloadsCount.toString(),
+                                                        fontSize = 10.sp,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                            }
+                                        }
                                     ) {
-                                        Icon(
-                                            imageVector = screen.icon,
-                                            contentDescription = stringResource(screen.titleRes),
-                                            modifier = Modifier.size(24.dp)
-                                        )
+                                        Box(
+                                            modifier = Modifier.graphicsLayer {
+                                                scaleX = animatedScale
+                                                scaleY = animatedScale
+                                            },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = screen.icon,
+                                                contentDescription = stringResource(screen.titleRes),
+                                                modifier = Modifier.size(24.dp),
+                                                tint = animatedIconColor
+                                            )
+                                        }
                                     }
                                 },
                                 label = {
@@ -233,11 +271,22 @@ fun FabiDownloaderApp(
                                                 label = "bottomBarScale"
                                             )
 
+                                            val animatedTint by animateColorAsState(
+                                                targetValue = if (isSelected) C_accent else C_gray1,
+                                                animationSpec = tween(200),
+                                                label = "bottomBarTint"
+                                            )
+                                            val animatedPillBg by animateColorAsState(
+                                                targetValue = if (isSelected) C_accent.copy(alpha = 0.16f) else Color.Transparent,
+                                                animationSpec = tween(200),
+                                                label = "bottomBarPillBg"
+                                            )
+
                                             Column(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .fillMaxHeight()
-                                                    .clickable {
+                                                    .clickable(role = Role.Tab) {
                                                         if (currentRoute != screen.route && currentRoute?.startsWith(screen.route) != true) {
                                                             navController.navigate(screen.route) {
                                                                 popUpTo(Screen.Main.route) { saveState = true }
@@ -249,31 +298,48 @@ fun FabiDownloaderApp(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.Center
                                             ) {
-                                                // Indicador píldora expresivo de Material 3
-                                                Box(
-                                                    modifier = Modifier
-                                                        .graphicsLayer {
-                                                            scaleX = animatedScale
-                                                            scaleY = animatedScale
+                                                // Indicador píldora Material 3 con insignia de descargas activas
+                                                BadgedBox(
+                                                    badge = {
+                                                        if (screen == Screen.Downloads && activeDownloadsCount > 0) {
+                                                            Badge(
+                                                                containerColor = C_accent,
+                                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                                            ) {
+                                                                Text(
+                                                                    text = if (activeDownloadsCount > 99) "99+" else activeDownloadsCount.toString(),
+                                                                    fontSize = 10.sp,
+                                                                    fontWeight = FontWeight.Bold
+                                                                )
+                                                            }
                                                         }
-                                                        .clip(RoundedCornerShape(16.dp))
-                                                        .background(if (isSelected) C_accent.copy(alpha = 0.16f) else Color.Transparent)
-                                                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                                                    contentAlignment = Alignment.Center
+                                                    }
                                                 ) {
-                                                    Icon(
-                                                        imageVector = screen.icon,
-                                                        contentDescription = stringResource(screen.titleRes),
-                                                        modifier = Modifier.size(24.dp),
-                                                        tint = if (isSelected) C_accent else C_gray1
-                                                    )
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .graphicsLayer {
+                                                                scaleX = animatedScale
+                                                                scaleY = animatedScale
+                                                            }
+                                                            .clip(RoundedCornerShape(16.dp))
+                                                            .background(animatedPillBg)
+                                                            .padding(horizontal = 16.dp, vertical = 4.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = screen.icon,
+                                                            contentDescription = stringResource(screen.titleRes),
+                                                            modifier = Modifier.size(24.dp),
+                                                            tint = animatedTint
+                                                        )
+                                                    }
                                                 }
 
                                                 Spacer(modifier = Modifier.height(2.dp))
 
                                                 Text(
                                                     text = stringResource(screen.titleRes),
-                                                    color = if (isSelected) C_accent else C_gray1,
+                                                    color = animatedTint,
                                                     fontSize = 11.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                                 )
@@ -334,6 +400,13 @@ fun FabiDownloaderApp(
                                     snackbarHostState = snackbarHostState,
                                     onNavigateToDownloads = {
                                         navController.navigate(Screen.Downloads.route + "?initialPage=1") {
+                                            popUpTo(Screen.Main.route) { saveState = false }
+                                            launchSingleTop = true
+                                            restoreState = false
+                                        }
+                                    },
+                                    onNavigateToCompleted = {
+                                        navController.navigate(Screen.Downloads.route + "?initialPage=0") {
                                             popUpTo(Screen.Main.route) { saveState = false }
                                             launchSingleTop = true
                                             restoreState = false

@@ -342,7 +342,7 @@ object YtdlpParser {
                 }
             }
             if (thumb.isEmpty() && id.length == 11) {
-                thumb = com.fabian.downloader.configs.Config.YT_THUMBNAIL_URL.format(id)
+                thumb = com.fabian.downloader.configs.Config.YT_THUMBNAIL_URL.replace("{ytId}", id)
             }
 
             items.add(

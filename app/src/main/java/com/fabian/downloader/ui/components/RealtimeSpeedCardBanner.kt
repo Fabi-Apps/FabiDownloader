@@ -44,10 +44,11 @@ fun RealtimeSpeedCardBanner(
     }
 
     Surface(
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            .clip(RoundedCornerShape(16.dp)),
+            .heightIn(min = 56.dp)
+            .padding(bottom = 6.dp),
         shape = RoundedCornerShape(16.dp),
         color = cardBg,
         border = BorderStroke(1.dp, borderColor)
@@ -55,13 +56,13 @@ fun RealtimeSpeedCardBanner(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .background(accentColor.copy(alpha = 0.15f), CircleShape),
+                    .background(accentColor.copy(alpha = 0.14f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -82,12 +83,27 @@ fun RealtimeSpeedCardBanner(
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = currentSpeeds,
+                    color = accentColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(modifier = Modifier.height(1.dp))
+                Text(
+                    text = stringResource(R.string.downloads_speed_limit_hint),
                     color = grayColor,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = null,
+                tint = grayColor,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }

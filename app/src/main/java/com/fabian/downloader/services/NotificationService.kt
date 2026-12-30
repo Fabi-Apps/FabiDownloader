@@ -140,6 +140,7 @@ class NotificationService(private val context: Context) {
             return
         }
 
+        shownSuccessIds.remove(id)
         cancelPendingDismiss(id)
 
         val localizedCtx = com.fabian.downloader.utils.LocaleHelper.applyLocale(context, com.fabian.downloader.ui.AppSettings.language)
@@ -203,6 +204,14 @@ class NotificationService(private val context: Context) {
             flags
         )
 
+        val cancelActionIntent = com.fabian.downloader.util.NotificationUtil
+            .makeCancelTaskPendingIntent(
+                context = context,
+                taskId = id.toString(),
+                downloadId = id.toLong(),
+                notificationId = notificationId
+            )
+
         val notification = NotificationCompat.Builder(context, channelProgressId)
             .setContentTitle(title)
             .setContentText(text)
@@ -213,21 +222,6 @@ class NotificationService(private val context: Context) {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(appPendingIntent)
-            .build()
-
-        // ------------------------------------------------------------------
-        // Acción "Cancelar" sobre la notificación de progreso (portado de
-        // Seal: NotificationUtil.notifyProgress). El botón mata el proceso
-        // yt-dlp por taskId y borra la descarga, sin abrir la app.
-        // ------------------------------------------------------------------
-        val cancelActionIntent = com.fabian.downloader.util.NotificationUtil
-            .makeCancelTaskPendingIntent(
-                context = context,
-                taskId = id.toString(),
-                downloadId = id.toLong(),
-                notificationId = notificationId
-            )
-        val notificationWithCancel = NotificationCompat.Builder(context, notification)
             .addAction(
                 R.drawable.ic_cloud_download,
                 localizedCtx.getString(R.string.notif_action_cancel),
@@ -235,7 +229,7 @@ class NotificationService(private val context: Context) {
             )
             .build()
 
-        notificationManager.notify(notificationId, notificationWithCancel)
+        notificationManager.notify(notificationId, notification)
     }
 
     suspend fun showDownloadPaused(
@@ -284,23 +278,6 @@ class NotificationService(private val context: Context) {
             }
         }
 
-        val notification = NotificationCompat.Builder(context, channelProgressId)
-            .setContentTitle(title)
-            .setContentText(context.getString(R.string.downloads_toast_paused))
-            .setSmallIcon(R.drawable.ic_cloud_download)
-            .setLargeIcon(largeIcon)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setOngoing(false)
-            .setOnlyAlertOnce(true)
-            .setContentIntent(appPendingIntent)
-            .build()
-
-        // ------------------------------------------------------------------
-        // Acciones "Reanudar" y "Cancelar" en la notificación de pausa
-        // (filosofía de notificaciones accionables de Seal). Reanudar
-        // relanza la descarga conservando el .part (--continue); Cancelar
-        // destruye el proceso yt-dlp y borra la descarga por taskId.
-        // ------------------------------------------------------------------
         val resumeIntent = Intent(context, DownloadActionReceiver::class.java).apply {
             setClass(context, DownloadActionReceiver::class.java)
             component = ComponentName(context, DownloadActionReceiver::class.java)
@@ -321,7 +298,16 @@ class NotificationService(private val context: Context) {
                 downloadId = id.toLong(),
                 notificationId = notificationId
             )
-        val notificationWithActions = NotificationCompat.Builder(context, notification)
+
+        val notification = NotificationCompat.Builder(context, channelProgressId)
+            .setContentTitle(title)
+            .setContentText(context.getString(R.string.downloads_toast_paused))
+            .setSmallIcon(R.drawable.ic_cloud_download)
+            .setLargeIcon(largeIcon)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setOngoing(false)
+            .setOnlyAlertOnce(true)
+            .setContentIntent(appPendingIntent)
             .addAction(
                 R.drawable.ic_cloud_download,
                 context.getString(R.string.notif_action_resume),
@@ -334,7 +320,7 @@ class NotificationService(private val context: Context) {
             )
             .build()
 
-        notificationManager.notify(notificationId, notificationWithActions)
+        notificationManager.notify(notificationId, notification)
 
         // Programar el auto-descarte según la configuración
         val timeoutMs = com.fabian.downloader.ui.AppSettings.pausedNotificationTimeoutMs

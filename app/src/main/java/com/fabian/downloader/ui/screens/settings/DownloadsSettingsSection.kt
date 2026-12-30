@@ -332,26 +332,33 @@ fun DownloadsSettingsSection(
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(C_card2)
-                                .border(1.dp, C_border, RoundedCornerShape(10.dp))
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     maxConcurrent = maxOf(1, maxConcurrent - 1)
                                     AppSettings.maxConcurrentDownloads = maxConcurrent
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Remove,
-                                contentDescription = "-",
-                                tint = C_white,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(C_card2)
+                                    .border(1.dp, C_border, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Remove,
+                                    contentDescription = "-",
+                                    tint = C_white,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                         Text(
                             text = "$maxConcurrent",
@@ -363,22 +370,29 @@ fun DownloadsSettingsSection(
                         )
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(C_card2)
-                                .border(1.dp, C_border, RoundedCornerShape(10.dp))
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     maxConcurrent = minOf(12, maxConcurrent + 1)
                                     AppSettings.maxConcurrentDownloads = maxConcurrent
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = AppIcons.Add,
-                                contentDescription = "+",
-                                tint = C_white,
-                                modifier = Modifier.size(16.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(C_card2)
+                                    .border(1.dp, C_border, RoundedCornerShape(10.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Add,
+                                    contentDescription = "+",
+                                    tint = C_white,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -419,9 +433,9 @@ fun DownloadsSettingsSection(
                 colorAccent = C_accent,
                 textColor = C_white,
                 grayColor = C_gray1,
-                card2Color = C_card2
-            ) {
-            }
+                card2Color = C_card2,
+                isInteractive = false
+            )
         }
     }
 }

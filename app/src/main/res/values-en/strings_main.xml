@@ -15,11 +15,11 @@
     <string name="main_invalid_link">Please enter a valid link</string>
     <string name="main_quick_download_title">One-Tap Download</string>
     <string name="main_processing_link">Processing link...</string>
-    <string name="main_downloading_mp3">🎵 Downloading MP3 audio in background...</string>
+    <string name="main_downloading_mp3">Downloading MP3 audio in background...</string>
     <string name="main_only_mp3">MP3 Only</string>
-    <string name="main_downloading_m4a">🎵 Downloading M4A audio in background...</string>
+    <string name="main_downloading_m4a">Downloading M4A audio in background...</string>
     <string name="main_only_m4a">M4A Only</string>
-    <string name="main_downloading_mp4">📹 Downloading MP4 video (720p) in background...</string>
+    <string name="main_downloading_mp4">Downloading MP4 video (720p) in background...</string>
     <string name="main_video_mp4">MP4 Video</string>
     <string name="main_recent_downloads">Recent Downloads</string>
     <string name="main_view_all">View all</string>
@@ -32,7 +32,7 @@
     <string name="main_detecting_prefix">We detect </string>
     <string name="main_detecting_suffix"> automatically</string>
     <string name="main_analyzing_state">Analyzing...</string>
-    <string name="main_link_detected_state">Link Detected!</string>
+    <string name="main_link_detected_state">Link detected</string>
     <string name="main_tab_home">Home</string>
     <string name="main_tab_library">Library</string>
     <string name="main_tab_settings">Settings</string>

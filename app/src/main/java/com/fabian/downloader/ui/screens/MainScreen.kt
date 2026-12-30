@@ -13,8 +13,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -26,9 +28,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -51,8 +57,12 @@ import com.fabian.downloader.configs.Config
 import com.fabian.downloader.database.AppDatabase
 import com.fabian.downloader.database.DownloadRecord
 import com.fabian.downloader.services.StorageService
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import com.fabian.downloader.ui.AppSettings
+import com.fabian.downloader.ui.components.AppIcons
 import com.fabian.downloader.ui.components.PlatformIcons
+import com.fabian.downloader.ui.theme.FabiColors
 import com.fabian.downloader.ui.theme.fabiColors
 import com.fabian.downloader.ui.viewmodels.MainViewModel
 import com.fabian.downloader.utils.PathUtils
@@ -74,6 +84,7 @@ fun MainScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState? = null,
     onNavigateToDownloads: () -> Unit = {},
+    onNavigateToCompleted: () -> Unit = onNavigateToDownloads,
     onNavigateToSettings: () -> Unit = {}
 ) {
     val ctx = LocalContext.current
@@ -98,6 +109,15 @@ fun MainScreen(
                 .filter { it.isCompleted }
                 .sortedByDescending { it.timestamp }
                 .take(3) 
+        }
+    }
+    val activeDownloadsCount by remember(downloadsList) {
+        derivedStateOf {
+            downloadsList.count { rec ->
+                !rec.isCompleted &&
+                    !rec.speed.startsWith("FAILED", ignoreCase = true) &&
+                    !rec.title.startsWith(Config.STATUS_FAILED_PREFIX)
+            }
         }
     }
 
@@ -141,11 +161,7 @@ fun MainScreen(
             val file = PathUtils.getDownloadFile(ctx, record.title, record.id, record.format)
             if (file.exists()) {
                 val uri = FileProvider.getUriForFile(ctx, "com.fabian.downloader.fileprovider", file)
-                val mimeType = when (record.format.uppercase()) {
-                    Config.FORMAT_MP4, Config.FORMAT_WEBM -> Config.MIME_VIDEO
-                    Config.FORMAT_JPG, Config.FORMAT_PNG, Config.FORMAT_WEBP, "JPEG" -> Config.MIME_IMAGE
-                    else -> Config.MIME_AUDIO
-                }
+                val mimeType = PathUtils.getMimeTypeCategory(record.format)
                 val intent = Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(uri, mimeType)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -170,12 +186,12 @@ fun MainScreen(
 
     val colors = MaterialTheme.fabiColors
 
-    val platforms = remember {
+    val platforms = remember(colors.textPrimary) {
         listOf(
             PlatformData("youtube", "YouTube", Color(0xFFFF0000), "youtube.com", PlatformIcons.YouTube),
             PlatformData("tiktok", "TikTok", Color(0xFF69C9D0), "tiktok.com", PlatformIcons.TikTok),
             PlatformData("instagram", "Instagram", Color(0xFFE1306C), "instagram.com", PlatformIcons.Instagram),
-            PlatformData("twitter", "X", Color(0xFFFFFFFF), "x.com", PlatformIcons.X),
+            PlatformData("twitter", "X", colors.textPrimary, "x.com", PlatformIcons.X),
             PlatformData("facebook", "Facebook", Color(0xFF1877F2), "facebook.com", PlatformIcons.Facebook),
             PlatformData("reddit", "Reddit", Color(0xFFFF4500), "reddit.com", PlatformIcons.Reddit),
             PlatformData("pinterest", "Pinterest", Color(0xFFE60023), "pinterest.com", PlatformIcons.Pinterest),
@@ -188,7 +204,7 @@ fun MainScreen(
             PlatformData("tumblr", "Tumblr", Color(0xFF36465D), "tumblr.com", PlatformIcons.Tumblr),
             PlatformData("vk", "VK", Color(0xFF0077FF), "vk.com", PlatformIcons.VK),
             PlatformData("rumble", "Rumble", Color(0xFF85C742), "rumble.com", PlatformIcons.Rumble),
-            PlatformData("threads", "Threads", Color(0xFF000000), "threads.net", PlatformIcons.Threads),
+            PlatformData("threads", "Threads", colors.textPrimary, "threads.net", PlatformIcons.Threads),
             PlatformData("patreon", "Patreon", Color(0xFFFF424D), "patreon.com", PlatformIcons.Patreon),
             PlatformData("bandcamp", "Bandcamp", Color(0xFF629AA9), "bandcamp.com", PlatformIcons.Bandcamp),
             PlatformData("mixcloud", "Mixcloud", Color(0xFF5000FF), "mixcloud.com", PlatformIcons.Mixcloud),
@@ -252,6 +268,20 @@ fun MainScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 16.dp)
+                                    .drawBehind {
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                colors = listOf(
+                                                    colors.accent.copy(alpha = 0.16f),
+                                                    Color.Transparent
+                                                ),
+                                                center = Offset(size.width / 2f, size.height / 2f),
+                                                radius = size.minDimension * 0.9f
+                                            ),
+                                            radius = size.minDimension * 0.9f,
+                                            center = Offset(size.width / 2f, size.height / 2f)
+                                        )
+                                    }
                                     .graphicsLayer { translationY = floatY },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -265,7 +295,9 @@ fun MainScreen(
                             Text(
                                 text = stringResource(R.string.main_paste_link_title),
                                 style = TextStyle(
-                                    brush = Brush.horizontalGradient(listOf(colors.accent, Color(0xFF7B61FF)))
+                                    brush = Brush.horizontalGradient(
+                                        listOf(colors.accent, lerp(colors.accent, colors.textPrimary, 0.35f))
+                                    )
                                 ),
                                 fontSize = 32.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -290,89 +322,50 @@ fun MainScreen(
                         }
                     )
 
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // Tarjeta Informativa Expressive de Plataformas Compatibles en Tablet
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = colors.card,
-                        shape = RoundedCornerShape(22.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
-                    ) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(colors.accent, CircleShape)
-                                )
-                                Text(
-                                    text = stringResource(R.string.main_platforms_supported),
-                                    color = colors.accent,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Text(
-                                text = stringResource(R.string.main_features_desc),
-                                color = colors.textSecondary,
-                                fontSize = 13.sp,
-                                lineHeight = 18.sp
+                    AnimatedVisibility(visible = clipboardUrl != null) {
+                        clipboardUrl?.let { detectedClip ->
+                            ClipboardDetectedBanner(
+                                url = detectedClip,
+                                colors = colors,
+                                onAnalyze = {
+                                    viewModel.saveSearch(detectedClip)
+                                    urlToDownloadInDialog = detectedClip
+                                    clipboardUrl = null
+                                },
+                                onDismiss = { clipboardUrl = null },
+                                modifier = Modifier.padding(top = 12.dp)
                             )
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                platforms.take(6).forEach { platform ->
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = colors.cardSecondary,
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = platform.icon,
-                                                contentDescription = platform.label,
-                                                tint = platform.color,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                            Text(
-                                                text = platform.label,
-                                                color = colors.textPrimary,
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                         }
                     }
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    SupportedPlatformsCard(
+                        platforms = platforms.take(8),
+                        colors = colors
+                    )
                 }
 
-                // Columna Derecha: Descargas Recientes
+                // Columna Derecha: Descargas Activas y Recientes
                 Column(
                     modifier = Modifier
                         .weight(0.9f)
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
                 ) {
+                    AnimatedVisibility(visible = activeDownloadsCount > 0) {
+                        ActiveDownloadsBanner(
+                            activeCount = activeDownloadsCount,
+                            colors = colors,
+                            onClick = onNavigateToDownloads,
+                            modifier = Modifier.padding(bottom = 16.dp)
+                        )
+                    }
                     MainRecentDownloadsSection(
                         recentDownloads = recentDownloads,
                         contentVisible = contentVisible,
                         colors = colors,
-                        onNavigateToDownloads = onNavigateToDownloads,
+                        onNavigateToDownloads = onNavigateToCompleted,
                         onOpenFile = openFile
                     )
                 }
@@ -399,6 +392,20 @@ fun MainScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 24.dp)
+                                .drawBehind {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                colors.accent.copy(alpha = 0.14f),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(size.width / 2f, size.height / 2f),
+                                            radius = size.minDimension * 0.9f
+                                        ),
+                                        radius = size.minDimension * 0.9f,
+                                        center = Offset(size.width / 2f, size.height / 2f)
+                                    )
+                                }
                                 .graphicsLayer { translationY = floatY },
                             contentAlignment = Alignment.Center
                         ) {
@@ -414,7 +421,9 @@ fun MainScreen(
                         Text(
                             text = stringResource(R.string.main_paste_link_title),
                             style = TextStyle(
-                                brush = Brush.horizontalGradient(listOf(colors.accent, Color(0xFF7B61FF)))
+                                brush = Brush.horizontalGradient(
+                                    listOf(colors.accent, lerp(colors.accent, colors.textPrimary, 0.35f))
+                                )
                             ),
                             fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -439,14 +448,44 @@ fun MainScreen(
                     }
                 )
 
-                Spacer(modifier = Modifier.height(36.dp))
+                AnimatedVisibility(visible = clipboardUrl != null) {
+                    clipboardUrl?.let { detectedClip ->
+                        ClipboardDetectedBanner(
+                            url = detectedClip,
+                            colors = colors,
+                            onAnalyze = {
+                                viewModel.saveSearch(detectedClip)
+                                urlToDownloadInDialog = detectedClip
+                                clipboardUrl = null
+                            },
+                            onDismiss = { clipboardUrl = null },
+                            modifier = Modifier.padding(top = 14.dp)
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = activeDownloadsCount > 0) {
+                    ActiveDownloadsBanner(
+                        activeCount = activeDownloadsCount,
+                        colors = colors,
+                        onClick = onNavigateToDownloads,
+                        modifier = Modifier.padding(top = 18.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(24.dp))
 
                 MainRecentDownloadsSection(
                     recentDownloads = recentDownloads,
                     contentVisible = contentVisible,
                     colors = colors,
-                    onNavigateToDownloads = onNavigateToDownloads,
+                    onNavigateToDownloads = onNavigateToCompleted,
                     onOpenFile = openFile
+                )
+
+                SupportedPlatformsCard(
+                    platforms = platforms.take(8),
+                    colors = colors
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
@@ -464,6 +503,229 @@ fun MainScreen(
                     onNavigateToDownloads()
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun ClipboardDetectedBanner(
+    url: String,
+    colors: FabiColors,
+    onAnalyze: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("clipboard_banner"),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.card,
+        border = androidx.compose.foundation.BorderStroke(1.dp, colors.accentGlow)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = AppIcons.Link,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    text = stringResource(R.string.main_clipboard_detected_title),
+                    color = colors.textPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = url,
+                color = colors.textSecondary,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("clipboard_banner_dismiss")
+                ) {
+                    Text(
+                        text = stringResource(R.string.main_discard_button),
+                        color = colors.textSecondary,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = onAnalyze,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.accent,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("clipboard_banner_analyze")
+                ) {
+                    Text(
+                        text = stringResource(R.string.main_analyze_short),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveDownloadsBanner(
+    activeCount: Int,
+    colors: FabiColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag("active_downloads_banner"),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.accentDim,
+        border = BorderStroke(1.dp, colors.accentGlow)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .background(colors.accent.copy(alpha = 0.18f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = AppIcons.Download,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.downloads_active_downloads_count, activeCount),
+                    color = colors.textPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(R.string.main_in_progress),
+                    color = colors.textSecondary,
+                    fontSize = 12.sp
+                )
+            }
+            Icon(
+                imageVector = AppIcons.ChevronRight,
+                contentDescription = stringResource(R.string.downloads_tab_progress),
+                tint = colors.accent,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SupportedPlatformsCard(
+    platforms: List<PlatformData>,
+    colors: FabiColors,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = colors.card,
+        shape = RoundedCornerShape(22.dp),
+        border = BorderStroke(1.dp, colors.border)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(colors.accent, CircleShape)
+                )
+                Text(
+                    text = stringResource(R.string.main_platforms_supported),
+                    color = colors.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = stringResource(R.string.main_features_desc),
+                color = colors.textSecondary,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                platforms.forEach { platform ->
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.cardSecondary,
+                        border = BorderStroke(1.dp, colors.border)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = platform.icon,
+                                contentDescription = platform.label,
+                                tint = platform.color,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = platform.label,
+                                color = colors.textPrimary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

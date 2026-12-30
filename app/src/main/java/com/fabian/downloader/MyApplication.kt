@@ -55,6 +55,10 @@ class MyApplication : Application(), ImageLoaderFactory {
     @Volatile
     private var isYoutubeDLReady = false
 
+    @Volatile
+    var isAria2cReady: Boolean = false
+        private set
+
     private val initLatch = java.util.concurrent.CountDownLatch(1)
 
     @Volatile
@@ -134,9 +138,11 @@ class MyApplication : Application(), ImageLoaderFactory {
                 // Se inicializa junto a yt-dlp para que --downloader libaria2c.so funcione.
                 try {
                     Aria2c.getInstance().init(this@MyApplication)
+                    isAria2cReady = true
                 } catch (e: Exception) {
                     // aria2c es opcional: si falla, yt-dlp sigue descargando con su
                     // descargador nativo (concurrent-fragments). No se bloquea la app.
+                    isAria2cReady = false
                     Log.w(Config.TAG_YT_DLP, "Aria2c no pudo inicializarse; se usará el descargador nativo", e)
                 }
 
@@ -290,7 +296,9 @@ class MyApplication : Application(), ImageLoaderFactory {
             FFmpeg.getInstance().init(context)
             try {
                 Aria2c.getInstance().init(context)
+                isAria2cReady = true
             } catch (e: Exception) {
+                isAria2cReady = false
                 Log.w(Config.TAG_YT_DLP, "Aria2c no pudo reinicializarse tras el reset", e)
             }
             isInitialized = true
@@ -406,7 +414,9 @@ class MyApplication : Application(), ImageLoaderFactory {
             FFmpeg.getInstance().init(context)
             try {
                 Aria2c.getInstance().init(context)
+                isAria2cReady = true
             } catch (e: Exception) {
+                isAria2cReady = false
                 Log.w(Config.TAG_YT_DLP, "Aria2c no pudo inicializarse en el rescate", e)
             }
             isYoutubeDLReady = true

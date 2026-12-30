@@ -53,11 +53,8 @@ object DownloadUtil {
     }
 
     /** Devuelve true para formatos de audio (extracción con -x). */
-    fun isAudioFormat(format: String): Boolean {
-        val upper = format.uppercase()
-        return upper == Config.FORMAT_MP3 || upper == Config.FORMAT_M4A ||
-            upper == Config.FORMAT_OGG || upper == Config.FORMAT_WAV
-    }
+    fun isAudioFormat(format: String): Boolean =
+        com.fabian.downloader.utils.PathUtils.isAudioFormat(format)
 
     /**
      * Traduce una calidad de la UI ("best", "1080p", ...) a la altura en píxeles.
@@ -87,20 +84,34 @@ object DownloadUtil {
         return when {
             upperFormat == Config.FORMAT_MP4 -> "res:$resolution,vcodec:h264"
             upperFormat == Config.FORMAT_WEBM -> "res:$resolution"
+            upperFormat == Config.FORMAT_MKV -> "res:$resolution"
             else -> "res:$resolution"
         }
     }
 
-    /** Sorter de audio estilo Seal: preferir AAC para M4A. */
+    /** Sorter de audio estilo Seal: priorizar códecs nativos por formato. */
     fun buildAudioSorter(format: String): String? {
-        return if (format.uppercase() == Config.FORMAT_M4A) "acodec:aac" else null
+        return when (format.uppercase().trim()) {
+            Config.FORMAT_M4A, Config.FORMAT_AAC -> "acodec:aac"
+            Config.FORMAT_OPUS -> "acodec:opus"
+            Config.FORMAT_FLAC -> "acodec:flac"
+            else -> null
+        }
     }
 
     /**
      * Indica si se debe usar el descargador externo aria2c (motor rápido de Seal).
-     * Con aria2c activo NO se usan `--concurrent-fragments` (igual que Seal).
+     * Solo se activa si está habilitado, inicializado correctamente y estamos en el
+     * primer intento (`fallbackLevel == 0`). En reintentos se usa el descargador nativo.
      */
-    fun shouldUseAria2c(): Boolean = AppSettings.useAria2c
+    fun shouldUseAria2c(fallbackLevel: Int = 0): Boolean {
+        if (fallbackLevel > 0 || !AppSettings.useAria2c) return false
+        return try {
+            MyApplication.getInstance().isAria2cReady
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     /**
      * Calcula un número de fragmentos concurrentes seguro según el hardware,

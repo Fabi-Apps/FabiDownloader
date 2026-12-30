@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -253,7 +254,10 @@ fun SharePopupScreen(
                 )
                 IconButton(
                     onClick = handleClose,
-                    modifier = Modifier.size(36.dp).background(fColors.cardSecondary, CircleShape)
+                    modifier = Modifier
+                        .size(48.dp)
+                        .background(fColors.cardSecondary, CircleShape)
+                        .testTag("share_close_button")
                 ) {
                     Icon(
                         imageVector = AppIcons.Close,
@@ -302,17 +306,14 @@ fun SharePopupScreen(
                         extractedVideo.let { vid ->
                             Column {
                                 VideoMetadataHeader(vid, platformIcon, platformColor, cleanUrl)
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = ctx.getString(R.string.share_music_section),
-                                    color = Color(0xFF888888),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp)
+                                Spacer(modifier = Modifier.height(18.dp))
+                                SectionDivider(
+                                    label = ctx.getString(R.string.share_music_section),
+                                    icon = AppIcons.MusicNote
                                 )
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     musicOptions.forEach { option ->
                                         OptionListItem(
@@ -325,17 +326,14 @@ fun SharePopupScreen(
                                     }
                                 }
 
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = ctx.getString(R.string.share_video_section),
-                                    color = Color(0xFF888888),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    modifier = Modifier.padding(bottom = 6.dp)
+                                Spacer(modifier = Modifier.height(18.dp))
+                                SectionDivider(
+                                    label = ctx.getString(R.string.share_video_section),
+                                    icon = AppIcons.OndemandVideo
                                 )
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     videoOptions.forEach { option ->
                                         OptionListItem(
@@ -367,7 +365,10 @@ fun SharePopupScreen(
                                         }
                                     },
                                     enabled = isDownloadEnabled,
-                                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp)
+                                        .testTag("share_download_button"),
                                     shape = CircleShape,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.primary,

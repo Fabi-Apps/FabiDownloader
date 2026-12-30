@@ -1,10 +1,14 @@
 package com.fabian.downloader.ui.screens
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -84,9 +88,12 @@ fun MobileDownloadingItem(
         label = "statusColor"
     )
 
-    val targetProgress = remember(record.progress) {
-        if (record.progress < 0) 0f else (record.progress / 100f).coerceIn(0f, 1f)
-    }
+    val rawProgress = if (record.progress < 0) 0f else (record.progress / 100f).coerceIn(0f, 1f)
+    val targetProgress by animateFloatAsState(
+        targetValue = rawProgress,
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "downloadProgress"
+    )
 
     Surface(
         color = if (isSelected) C_accentDim else C_card,
@@ -205,16 +212,47 @@ fun MobileDownloadingItem(
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
 
-                    Text(
-                        text = percentText,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = C_gray1,
-                        fontWeight = FontWeight.Medium,
-                        fontSize = 11.sp
-                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    if (isFailed) {
+                        Text(
+                            text = stringResource(R.string.downloads_error_view_details),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = C_accent,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    val details = buildString {
+                                        append(record.title)
+                                        if (record.speed.isNotBlank()) {
+                                            append("\n\n")
+                                            append(record.speed)
+                                        }
+                                        if (record.url.isNotBlank()) {
+                                            append("\n\n")
+                                            append(record.url)
+                                        }
+                                    }
+                                    onShowErrorDetails(details)
+                                }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    } else {
+                        Text(
+                            text = percentText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = C_gray1,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
             }
 
@@ -241,7 +279,7 @@ fun MobileDownloadingItem(
             } else {
                 IconButton(
                     onClick = { onDelete() },
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         imageVector = AppIcons.MoreVert,

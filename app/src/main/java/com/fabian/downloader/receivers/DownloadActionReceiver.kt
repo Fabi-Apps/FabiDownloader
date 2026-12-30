@@ -118,6 +118,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
 
         try {
             YoutubeDL.getInstance().destroyProcessById(taskId)
+            YoutubeDL.getInstance().destroyProcessById("conv_$taskId")
             Log.d(Config.TAG_DOWNLOAD_ACTION_RECEIVER, "Task (id:$taskId) was killed.")
         } catch (e: Exception) {
             Log.w(Config.TAG_DOWNLOAD_ACTION_RECEIVER,
@@ -166,15 +167,14 @@ class DownloadActionReceiver : BroadcastReceiver() {
         // removePrefix simple (antes había un while que sugería bug duplicado).
         val cleanTitle = record.title.removePrefix(Config.STATUS_FAILED_PREFIX).trim()
 
-        // TODO: Si DownloadManagerService.startDownload soporta un flag `resumeFromCurrentProgress`,
-        // pasarlo como `true` aquí para activar `--continue` en yt-dlp.
         DownloadManagerService.getInstance(context).startDownload(
             rawUrl = record.url,
             quality = record.quality,
             format = record.format,
             passedTitle = cleanTitle,
             passedThumbnailUrl = record.thumbnailUrl,
-            existingId = record.id
+            existingId = record.id,
+            resetProgress = false
         )
     }
 
@@ -217,7 +217,8 @@ class DownloadActionReceiver : BroadcastReceiver() {
             format = record.format,
             passedTitle = cleanTitle,
             passedThumbnailUrl = record.thumbnailUrl,
-            existingId = record.id
+            existingId = record.id,
+            resetProgress = true
         )
     }
 
@@ -235,12 +236,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
                         "${context.packageName}.fileprovider",
                         file
                     )
-                    val mimeType = when (record.format.uppercase()) {
-                        Config.FORMAT_MP4, Config.FORMAT_WEBM -> Config.MIME_VIDEO
-                        Config.FORMAT_JPG, Config.FORMAT_PNG,
-                        Config.FORMAT_WEBP, "JPEG" -> Config.MIME_IMAGE
-                        else -> Config.MIME_AUDIO
-                    }
+                    val mimeType = com.fabian.downloader.utils.PathUtils.getMimeTypeCategory(record.format)
 
                     val intent = Intent(Intent.ACTION_VIEW).apply {
                         setDataAndType(uri, mimeType)
@@ -273,12 +269,7 @@ class DownloadActionReceiver : BroadcastReceiver() {
                         file
                     )
 
-                    val mimeType = when (record.format.uppercase()) {
-                        Config.FORMAT_MP4, Config.FORMAT_WEBM -> Config.MIME_VIDEO
-                        Config.FORMAT_JPG, Config.FORMAT_PNG,
-                        Config.FORMAT_WEBP, "JPEG" -> Config.MIME_IMAGE
-                        else -> Config.MIME_AUDIO
-                    }
+                    val mimeType = com.fabian.downloader.utils.PathUtils.getMimeTypeCategory(record.format)
 
                     val intent = Intent(Intent.ACTION_SEND).apply {
                         type = mimeType

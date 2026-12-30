@@ -22,13 +22,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.luminance
 import com.fabian.downloader.R
 import com.fabian.downloader.ui.components.AppIcons
+import com.fabian.downloader.ui.theme.fabiColors
 import kotlinx.coroutines.launch
 
 @Composable
 fun LoadingStateView(platformColor: Color, url: String) {
     val ctx = LocalContext.current
+    val fColors = MaterialTheme.fabiColors
     val infiniteTransition = rememberInfiniteTransition(label = "PulseEffect")
     val pulseAlpha by infiniteTransition.animateFloat(
         initialValue = 0.4f,
@@ -57,7 +60,7 @@ fun LoadingStateView(platformColor: Color, url: String) {
 
         Text(
             text = ctx.getString(R.string.share_analyzing),
-            color = Color.White,
+            color = fColors.textPrimary,
             fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.graphicsLayer(alpha = pulseAlpha)
@@ -67,7 +70,7 @@ fun LoadingStateView(platformColor: Color, url: String) {
 
         Text(
             text = url,
-            color = Color.Gray,
+            color = fColors.textSecondary,
             fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -84,6 +87,8 @@ fun ErrorStateView(
     onQuickDownload: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val fColors = MaterialTheme.fabiColors
+    val onPrimaryColor = if (MaterialTheme.colorScheme.primary.luminance() > 0.5f) Color(0xFF0A0A0C) else Color.White
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -93,7 +98,7 @@ fun ErrorStateView(
         Icon(
             imageVector = AppIcons.ErrorOutline,
             contentDescription = ctx.getString(R.string.share_error),
-            tint = MaterialTheme.colorScheme.error,
+            tint = fColors.error,
             modifier = Modifier.size(48.dp)
         )
 
@@ -101,7 +106,7 @@ fun ErrorStateView(
 
         Text(
             text = errorMsg,
-            color = Color.LightGray,
+            color = fColors.textPrimary,
             fontSize = 14.sp,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 16.dp),
@@ -116,19 +121,23 @@ fun ErrorStateView(
         ) {
             OutlinedButton(
                 onClick = onRetry,
-                modifier = Modifier.weight(1f),
-                border = BorderStroke(1.dp, Color(0xFF242428)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp),
+                border = BorderStroke(1.dp, fColors.border),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = fColors.textPrimary)
             ) {
                 Text(ctx.getString(R.string.share_retry))
             }
 
             Button(
                 onClick = onQuickDownload,
-                modifier = Modifier.weight(1.2f),
+                modifier = Modifier
+                    .weight(1.2f)
+                    .heightIn(min = 48.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = Color.Black
+                    contentColor = onPrimaryColor
                 )
             ) {
                 Text(ctx.getString(R.string.share_quick_download), fontWeight = FontWeight.Bold)
@@ -143,6 +152,8 @@ fun DownloadStartedDialog(
     onViewDownloads: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val fColors = MaterialTheme.fabiColors
+    val onPrimaryColor = if (MaterialTheme.colorScheme.primary.luminance() > 0.5f) Color(0xFF0A0A0C) else Color.White
     val scale = remember { Animatable(0.8f) }
     val alpha = remember { Animatable(0f) }
 
@@ -174,8 +185,8 @@ fun DownloadStartedDialog(
                     }
                     .clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) {},
                 shape = RoundedCornerShape(28.dp),
-                color = Color(0xFF1A1A1E),
-                border = BorderStroke(1.dp, Color(0xFF2A2A30))
+                color = fColors.card,
+                border = BorderStroke(1.dp, fColors.border)
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 28.dp, vertical = 32.dp),
@@ -210,7 +221,7 @@ fun DownloadStartedDialog(
                             Icon(
                                 imageVector = AppIcons.CloudDownload,
                                 contentDescription = null,
-                                tint = Color.Black,
+                                tint = onPrimaryColor,
                                 modifier = Modifier.size(32.dp)
                             )
                         }
@@ -220,7 +231,7 @@ fun DownloadStartedDialog(
 
                     Text(
                         text = ctx.getString(R.string.share_started_title),
-                        color = Color.White,
+                        color = fColors.textPrimary,
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Black,
                         letterSpacing = (-0.3).sp,
@@ -231,7 +242,7 @@ fun DownloadStartedDialog(
 
                     Text(
                         text = ctx.getString(R.string.share_started_subtitle),
-                        color = Color(0xFF8A8A92),
+                        color = fColors.textSecondary,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
                         lineHeight = 18.sp
@@ -249,9 +260,9 @@ fun DownloadStartedDialog(
                                 .weight(1f)
                                 .heightIn(min = 48.dp),
                             shape = RoundedCornerShape(24.dp),
-                            border = BorderStroke(1.dp, Color(0xFF3A3A42)),
+                            border = BorderStroke(1.dp, fColors.border),
                             colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = Color(0xFFAAAAAA)
+                                contentColor = fColors.textSecondary
                             )
                         ) {
                             Text(
@@ -271,12 +282,12 @@ fun DownloadStartedDialog(
                             shape = RoundedCornerShape(24.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = Color.Black
+                                contentColor = onPrimaryColor
                             )
                         ) {
                             Text(
                                 text = ctx.getString(R.string.share_view),
-                                fontWeight = FontWeight.Black,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
