@@ -33,6 +33,7 @@ import com.fabian.downloader.database.DownloadRecord
 import com.fabian.downloader.ui.components.AppIcons
 import com.fabian.downloader.ui.components.MediaThumbnail
 import com.fabian.downloader.ui.components.getPlatformIconAndColor
+import com.fabian.downloader.ui.components.resolveReadablePlatformColor
 import com.fabian.downloader.ui.theme.fabiColors
 import com.fabian.downloader.utils.YtdlpParser
 
@@ -133,7 +134,7 @@ fun MobileDownloadingItem(
                 getPlatformIconAndColor(record.url, record.format)
             }
             val platformIcon = platformInfo.first
-            val platformColor = platformInfo.second
+            val platformColor = resolveReadablePlatformColor(platformInfo.second, C_card, C_accent)
 
             MediaThumbnail(
                 record = record,
@@ -178,11 +179,16 @@ fun MobileDownloadingItem(
                 val pausedStr = stringResource(R.string.downloads_status_paused)
                 val waitingStr = stringResource(R.string.downloads_status_waiting)
 
-                val speedText = remember(record.speed, record.isPaused, isFailed, record.progress, ctx) {
+                val speedText = remember(record.speed, record.size, record.isPaused, isFailed, record.progress, ctx) {
                     when {
                         isFailed -> {
-                            val resolved = YtdlpParser.getLocalizedStatus(ctx, record.speed)
-                            resolved.ifBlank { errRetryStr }
+                            val detail = record.size.trim().removePrefix(Config.STATUS_FAILED_PREFIX).trim()
+                            if (detail.isNotEmpty() && !detail.equals("FAILED", ignoreCase = true) && detail != Config.STATUS_CALCULATING) {
+                                detail
+                            } else {
+                                val resolved = YtdlpParser.getLocalizedStatus(ctx, record.speed)
+                                resolved.ifBlank { errRetryStr }
+                            }
                         }
                         record.isPaused -> pausedStr
                         record.progress < 0 -> waitingStr
@@ -230,8 +236,12 @@ fun MobileDownloadingItem(
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable {
                                     val details = buildString {
-                                        append(record.title)
-                                        if (record.speed.isNotBlank()) {
+                                        append(cleanTitle)
+                                        val errorDetail = record.size.trim().removePrefix(Config.STATUS_FAILED_PREFIX).trim()
+                                        if (errorDetail.isNotEmpty()) {
+                                            append("\n\n")
+                                            append(errorDetail)
+                                        } else if (record.speed.isNotBlank()) {
                                             append("\n\n")
                                             append(record.speed)
                                         }

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.fabian.downloader.ui.AppSettings
 import com.fabian.downloader.ui.components.AppIcons
 import com.fabian.downloader.ui.components.PlatformIcons
+import com.fabian.downloader.ui.components.resolveReadablePlatformColor
 import com.fabian.downloader.ui.theme.FabiColors
 import com.fabian.downloader.ui.theme.fabiColors
 import com.fabian.downloader.ui.viewmodels.MainViewModel
@@ -239,8 +240,9 @@ fun MainScreen(
             .fillMaxSize()
             .background(colors.background)
     ) {
-        if (isWide) {
-            // Diseño Adaptativo para Tablets y Pantallas Anchas (2 columnas)
+        val hasRightPanelContent = activeDownloadsCount > 0 || recentDownloads.isNotEmpty()
+        if (isWide && hasRightPanelContent) {
+            // Diseño Adaptativo para Tablets y Pantallas Anchas (2 columnas cuando hay actividad/recientes)
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -371,13 +373,19 @@ fun MainScreen(
                 }
             }
         } else {
-            // Diseño Estándar para Teléfonos Móviles (1 columna centrada)
-            Column(
+            // Diseño centrado (1 columna en teléfonos y en tablets sin actividad reciente)
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
+                    .statusBarsPadding(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 620.dp)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                    .padding(horizontal = if (isWide) 32.dp else 20.dp, vertical = if (isWide) 28.dp else 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 AnimatedVisibility(
@@ -489,6 +497,7 @@ fun MainScreen(
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))
+            }
             }
         }
 
@@ -656,6 +665,7 @@ private fun ActiveDownloadsBanner(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SupportedPlatformsCard(
     platforms: List<PlatformData>,
@@ -693,13 +703,17 @@ private fun SupportedPlatformsCard(
                 lineHeight = 18.sp
             )
             Spacer(modifier = Modifier.height(14.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 platforms.forEach { platform ->
+                    val readableTint = resolveReadablePlatformColor(
+                        platformColor = platform.color,
+                        surfaceColor = colors.cardSecondary,
+                        fallback = colors.accent
+                    )
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = colors.cardSecondary,
@@ -713,14 +727,15 @@ private fun SupportedPlatformsCard(
                             Icon(
                                 imageVector = platform.icon,
                                 contentDescription = platform.label,
-                                tint = platform.color,
+                                tint = readableTint,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = platform.label,
                                 color = colors.textPrimary,
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                         }
                     }

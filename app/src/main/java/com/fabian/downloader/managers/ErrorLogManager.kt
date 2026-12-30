@@ -151,7 +151,8 @@ object ErrorLogManager {
                     sb.append("  Título/Estado: ${sanitizeForClipboard(rec.title)}\n")
                     sb.append("  URL: ${sanitizeForClipboard(rec.url)}\n")
                     sb.append("  Formato: ${rec.format} | Calidad: ${rec.quality} " +
-                        "| Velocidad/Error: ${sanitizeForClipboard(rec.speed)}\n")
+                        "| Estado: ${sanitizeForClipboard(rec.speed)} " +
+                        "| Detalle: ${sanitizeForClipboard(rec.size)}\n")
                     sb.append("  --------------------------------------\n")
                 }
                 sb.append("\n")

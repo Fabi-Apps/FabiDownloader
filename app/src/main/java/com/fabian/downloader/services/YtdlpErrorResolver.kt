@@ -28,14 +28,15 @@ object YtdlpErrorResolver {
             }
             if (combined.contains("sign in to confirm") || combined.contains("private video") ||
                 combined.contains("login required") || combined.contains("please log in") ||
-                combined.contains("requires login") || combined.contains("only available to registered")
+                combined.contains("requires login") || combined.contains("only available to registered") ||
+                combined.contains("not a bot")
             ) {
                 return getStr(R.string.downloads_error_requires_login, "Requiere inicio de sesión")
             }
             if (combined.contains("http error 429") || combined.contains("too many requests")) {
                 return getStr(R.string.downloads_error_rate_limited, "Demasiadas solicitudes. Intenta de nuevo en unos minutos.")
             }
-            if (combined.contains("http error 404") || combined.contains("404 not found")) {
+            if (combined.contains("http error 404") || combined.contains("404 not found") || combined.contains("http error 410")) {
                 return getStr(R.string.downloads_error_not_found, "El contenido ya no está disponible en el enlace indicado.")
             }
             if (combined.contains("geo") && (combined.contains("blocked") || combined.contains("not available") || combined.contains("country"))) {
@@ -61,6 +62,10 @@ object YtdlpErrorResolver {
             }
             if (combined.contains("unable to extract") || combined.contains("signature") || combined.contains("cipher") || combined.contains("extractor error")) {
                 return getStr(R.string.downloads_error_extractor, "Error interno del extractor (toca para ver detalles)")
+            }
+            val conciseDetail = extractConciseYtdlpError(msg, lastLine)
+            if (conciseDetail.isNotEmpty()) {
+                return conciseDetail
             }
             return getStr(R.string.downloads_error_generic, "No se pudo completar la descarga")
         }
@@ -137,5 +142,30 @@ object YtdlpErrorResolver {
             "token parameter not found", "cannot download video data"
         )
         return keywords.any { lowerMsg.contains(it) || lowerClass.contains(it) || lowerLine.contains(it) }
+    }
+
+    private fun extractConciseYtdlpError(msg: String, lastLine: String): String {
+        val candidates = (msg.lineSequence() + lastLine.lineSequence())
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toList()
+
+        val errorLine = candidates.lastOrNull { it.startsWith("ERROR:", ignoreCase = true) }
+            ?: candidates.lastOrNull { line ->
+                val l = line.lowercase()
+                l.contains("error:") || l.contains("aria2c") || l.contains("ffmpeg") || l.contains("failed")
+            }
+            ?: candidates.lastOrNull()
+            ?: return ""
+
+        val cleaned = errorLine
+            .removePrefix("ERROR:")
+            .removePrefix("error:")
+            .replace(Regex("""\s+"""), " ")
+            .trim()
+        if (cleaned.isEmpty() || cleaned.equals("youtubedl", ignoreCase = true)) {
+            return ""
+        }
+        return if (cleaned.length > 160) cleaned.take(157) + "..." else cleaned
     }
 }

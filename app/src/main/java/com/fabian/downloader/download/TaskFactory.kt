@@ -75,6 +75,10 @@ object TaskFactory {
             task.format.equals(Config.FORMAT_WEBP, ignoreCase = true) ||
             task.format.equals("JPEG", ignoreCase = true)
 
+        val aria2cReadyAtLevel0 = DownloadUtil.shouldUseAria2c(0)
+        val useAltYoutubeClient = isYoutube && (fallbackLevel >= 2 || (fallbackLevel >= 1 && !aria2cReadyAtLevel0))
+        val skipOptionalPostProcessing = fallbackLevel >= 2 || (fallbackLevel >= 1 && !aria2cReadyAtLevel0)
+
         return YoutubeDLRequest(task.url).apply {
             // ------------------------------------------------------------------
             // Base común (Seal): --no-mtime + reanudación nativa con .part
@@ -124,15 +128,32 @@ object TaskFactory {
             } else {
                 // ----------------------------------------------------------------
                 // VIDEO: ordenador -S (estilo Seal) + contenedor de destino
+                // En reintentos se relaja la restricción de códec (h264) y, en el
+                // último nivel, también el contenedor para que FFmpeg/yt-dlp no
+                // falle al mezclar pistas incompatibles.
                 // ----------------------------------------------------------------
-                DownloadUtil.buildFormatSorter(task.quality, task.format)?.let { addOption("-S", it) }
                 val targetFormat = task.format.lowercase()
                 val supportedVideoFormats = listOf("mp4", "mkv", "webm")
-                if (supportedVideoFormats.contains(targetFormat)) {
-                    addOption("--merge-output-format", targetFormat)
-                }
-                // En reintento sin ordenador: dejar que yt-dlp elija lo mejor.
-                if (fallbackLevel > 0) {
+                val resolution = DownloadUtil.qualityToResolution(task.quality)
+                val isBestQuality = task.quality.trim().equals(Config.QUALITY_BEST, ignoreCase = true)
+
+                if (fallbackLevel == 0) {
+                    DownloadUtil.buildFormatSorter(task.quality, task.format)?.let { addOption("-S", it) }
+                    if (supportedVideoFormats.contains(targetFormat)) {
+                        addOption("--merge-output-format", targetFormat)
+                    }
+                } else if (!skipOptionalPostProcessing) {
+                    if (!isBestQuality && resolution != null) {
+                        addOption("-S", "res:$resolution")
+                    }
+                    addOption("-f", "bv*+ba/b")
+                    if (supportedVideoFormats.contains(targetFormat)) {
+                        addOption("--merge-output-format", targetFormat)
+                    }
+                } else {
+                    if (!isBestQuality && resolution != null) {
+                        addOption("-S", "res:$resolution")
+                    }
                     addOption("-f", "bv*+ba/b")
                 }
             }
@@ -141,15 +162,20 @@ object TaskFactory {
             // YouTube: clientes por defecto en el nivel 0 (los que el proyecto
             // yt-dlp mantiene); en reintentos se prueba con clientes alternativos.
             // ------------------------------------------------------------------
-            if (isYoutube && fallbackLevel > 0) {
+            if (useAltYoutubeClient) {
                 addOption("--extractor-args", "youtube:player_client=ios,mweb")
             }
 
             // ------------------------------------------------------------------
             // Motor de descarga: aria2c (Seal) o fragmentos concurrentes seguros
+            // --file-allocation=none evita fallos en almacenamiento Android/FAT32
             // ------------------------------------------------------------------
             if (DownloadUtil.shouldUseAria2c(fallbackLevel)) {
                 addOption("--downloader", DownloadUtil.ARIA2C_LIBRARY)
+                addOption(
+                    "--downloader-args",
+                    "aria2c:-x 8 -s 8 -k 1M --file-allocation=none --max-tries=3 --retry-wait=2"
+                )
             } else {
                 addOption("--concurrent-fragments", DownloadUtil.safeConcurrentFragments())
             }
@@ -176,35 +202,38 @@ object TaskFactory {
 
             // ------------------------------------------------------------------
             // Integraciones opcionales de la UI (subs, capítulos, metadatos...)
+            // Se omiten en el nivel de respaldo final para que un fallo en FFmpeg
+            // o miniatura no descarte un video ya descargado.
             // ------------------------------------------------------------------
-            if (settings.embedChapters && !DownloadUtil.isAudioFormat(task.format)) {
-                addOption("--embed-chapters")
-            }
+            if (!skipOptionalPostProcessing) {
+                if (settings.embedChapters && !DownloadUtil.isAudioFormat(task.format)) {
+                    addOption("--embed-chapters")
+                }
 
-            if (settings.embedSubtitles && !DownloadUtil.isAudioFormat(task.format)) {
-                addOption("--embed-subs")
-                addOption("--write-subs")
-                addOption("--sub-langs", "all")
-            }
+                if (settings.embedSubtitles && !DownloadUtil.isAudioFormat(task.format)) {
+                    addOption("--embed-subs")
+                    addOption("--write-subs")
+                    addOption("--sub-langs", "all")
+                }
 
-            if (settings.embedMetadata) {
-                addOption("--embed-metadata")
-                addOption("--parse-metadata", "%(uploader,artist)s:%(album)s")
-                if (settings.markAsMV) {
-                    addOption("--parse-metadata", "Music Video:%(genre)s")
+                if (settings.embedMetadata) {
+                    addOption("--embed-metadata")
+                    addOption("--parse-metadata", "%(uploader,artist)s:%(album)s")
+                    if (settings.markAsMV) {
+                        addOption("--parse-metadata", "Music Video:%(genre)s")
+                    }
+                }
+                if (settings.embedThumbnail) {
+                    addOption("--embed-thumbnail")
+                }
+
+                if (settings.sponsorBlockEnabled) {
+                    addOption("--sponsorblock-remove", "sponsor,intro,outro,selfpromo,interaction")
                 }
             }
-            if (settings.embedThumbnail) {
-                addOption("--embed-thumbnail")
-            }
-
-            if (settings.sponsorBlockEnabled) {
-                addOption("--sponsorblock-remove", "sponsor,intro,outro,selfpromo,interaction")
-            }
 
             // ------------------------------------------------------------------
-            // Red: límite de velocidad, geo-bypass, SSL, timeouts y reintentos
-            // (yt-dlp ya reintenta por sí mismo; no hace falta watchdog externo)
+            // Red: límite de velocidad, geo-bypass, timeouts y reintentos
             // ------------------------------------------------------------------
             val isBatteryLowMode = try {
                 val batteryManager =
@@ -230,7 +259,9 @@ object TaskFactory {
             addOption("--extractor-retries", "2")
             addOption("--no-cache-dir")
             addOption("--no-update")
-            addOption("--no-warnings")
+            if (fallbackLevel == 0) {
+                addOption("--no-warnings")
+            }
 
             // ------------------------------------------------------------------
             // Cookies, User-Agent y Referer

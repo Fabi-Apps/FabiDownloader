@@ -112,21 +112,60 @@ object Downloader {
         // Asegurar que no quede un proceso huérfano con el mismo id.
         destroyQuietly(task.taskId)
 
-        // Nivel 0 = motor por defecto de yt-dlp (aria2c si está listo).
-        // Nivel 1 = reintento con descargador nativo y clientes alternativos de YouTube.
-        val maxLevels = if (AppSettings.autoRetry) 2 else 1
+        val isYoutube = com.fabian.downloader.utils.UrlUtils.isYoutubeUrl(task.url)
+        val aria2cReadyAtLevel0 = com.fabian.downloader.util.DownloadUtil.shouldUseAria2c(0)
+
+        // Progresión de niveles del motor (siempre activa ante fallos recuperables):
+        // - Con YouTube y aria2c: 0 (aria2c + cliente por defecto) -> 1 (nativo + formato flexible) -> 2 (nativo + clientes ios,mweb sin embeds opcionales)
+        // - Con YouTube sin aria2c: 0 (nativo + cliente por defecto) -> 1 (nativo + clientes ios,mweb sin embeds opcionales)
+        // - Otros sitios con aria2c: 0 (aria2c) -> 1 (nativo + formato flexible)
+        // - Otros sitios sin aria2c: 0 (nativo) -> 1 (si autoRetry, formato flexible sin embeds opcionales)
+        val maxLevels = when {
+            isYoutube && aria2cReadyAtLevel0 -> 3
+            isYoutube || aria2cReadyAtLevel0 -> 2
+            AppSettings.autoRetry -> 2
+            else -> 1
+        }
         var level = 0
         var transientRetriesThisLevel = 0
+        val recentLines = ArrayDeque<String>()
+        val errorLines = mutableListOf<String>()
+
+        fun recordDiagnosticLine(rawLine: String) {
+            val trimmed = rawLine.trim()
+            if (trimmed.isEmpty()) return
+            if (recentLines.size >= 15) recentLines.removeFirst()
+            recentLines.addLast(trimmed)
+            val lower = trimmed.lowercase()
+            if (lower.contains("error:") || lower.contains("failed") || lower.contains("unable to") ||
+                lower.contains("http error") || lower.contains("exception") || lower.contains("aria2c")
+            ) {
+                if (errorLines.size >= 8) errorLines.removeAt(0)
+                errorLines.add(trimmed)
+            }
+        }
+
+        fun buildDiagnosticLine(): String {
+            return errorLines.lastOrNull()
+                ?: recentLines.lastOrNull()
+                ?: lastLine
+        }
 
         while (level < maxLevels) {
             throwIfCancelled()
             destroyQuietly(task.taskId)
+            recentLines.clear()
+            errorLines.clear()
 
             try {
-                val request = TaskFactory.buildRequest(task, fallbackLevel = level, customizer = customizer)
+                val request = TaskFactory.buildRequest(
+                    task = task,
+                    fallbackLevel = level,
+                    customizer = customizer
+                )
 
                 onProgress(0f, Config.STATUS_CALCULATING, Config.STATUS_CONNECTING)
-                Log.i(TAG, "Iniciando descarga taskId=${task.taskId} (nivel=$level, reintento=$transientRetriesThisLevel, url=${task.url})")
+                Log.i(TAG, "Iniciando descarga taskId=${task.taskId} (nivel=$level/${maxLevels - 1}, reintento=$transientRetriesThisLevel, aria2c=${level == 0 && aria2cReadyAtLevel0}, url=${task.url})")
 
                 var lastUiUpdate = 0L
                 var lastReportedProgress = -1f
@@ -137,6 +176,7 @@ object Downloader {
 
                 YoutubeDL.getInstance().execute(request, task.taskId) { rawProgress, _, line ->
                     lastLine = line
+                    recordDiagnosticLine(line)
                     Log.d(TAG, "[${task.taskId}] $line")
 
                     extractOutputPath(line)?.let { capturedPath ->
@@ -217,15 +257,17 @@ object Downloader {
                 }
 
                 destroyQuietly(task.taskId)
+                val diagLine = buildDiagnosticLine()
+                Log.w(TAG, "Intento fallido taskId=${task.taskId} (nivel=$level): ${t.message} | $diagLine")
 
-                if (YtdlpErrorResolver.isFatalUnrecoverableError(t, lastLine)) {
+                if (YtdlpErrorResolver.isFatalUnrecoverableError(t, diagLine)) {
                     lastOutputPaths.remove(task.taskId)
-                    Log.w(TAG, "Error irrecuperable (taskId=${task.taskId}): $lastLine")
-                    throw failed(t, lastLine)
+                    Log.w(TAG, "Error irrecuperable (taskId=${task.taskId}): $diagLine")
+                    throw failed(t, diagLine, recentLines.toList())
                 }
 
                 // Auto-sanado en segundo plano si el extractor/firma quedó desactualizado.
-                if (YtdlpErrorResolver.isExtractorOrCipherError(t, lastLine)) {
+                if (YtdlpErrorResolver.isExtractorOrCipherError(t, diagLine)) {
                     try {
                         val appCtx = MyApplication.getInstance()
                         engineScope.launch {
@@ -241,7 +283,7 @@ object Downloader {
                 }
 
                 val isNetworkOrTemporary = !connectionService.checkConnection() ||
-                    YtdlpErrorResolver.isNetworkOrTemporaryError(t, lastLine)
+                    YtdlpErrorResolver.isNetworkOrTemporaryError(t, diagLine)
 
                 if (isNetworkOrTemporary && transientRetriesThisLevel < MAX_TRANSIENT_RETRIES_PER_LEVEL) {
                     transientRetriesThisLevel++
@@ -261,7 +303,7 @@ object Downloader {
 
                 // Sin reintentos transitorios restantes en este nivel: pasar al siguiente.
                 if (level + 1 < maxLevels) {
-                    Log.w(TAG, "Nivel $level fallido (taskId=${task.taskId}). Pasando a nivel de reintento alternativo...")
+                    Log.w(TAG, "Nivel $level fallido (taskId=${task.taskId}). Pasando a nivel de reintento alternativo ${level + 1}...")
                     onProgress(-1f, Config.STATUS_DOWNLOADING, Config.STATUS_RETRYING)
                     delay(800)
                 }
@@ -271,14 +313,18 @@ object Downloader {
         }
 
         lastOutputPaths.remove(task.taskId)
-        throw failed(lastError, lastLine)
+        throw failed(lastError, buildDiagnosticLine(), recentLines.toList())
     }
 
     // ------------------------------------------------------------------------
 
-    private fun failed(e: Throwable, lastLine: String): Exception {
-        val message = YtdlpErrorResolver.resolveUserFacingError(e, lastLine.ifEmpty { e.message ?: "" })
-        return Exception(Config.STATUS_FAILED_PREFIX + message)
+    private fun failed(e: Throwable, diagnosticLine: String, outputTail: List<String>): Exception {
+        val message = YtdlpErrorResolver.resolveUserFacingError(e, diagnosticLine.ifEmpty { e.message ?: "" })
+        return Exception(Config.STATUS_FAILED_PREFIX + message, e).apply {
+            if (outputTail.isNotEmpty()) {
+                addSuppressed(RuntimeException("yt-dlp output tail:\n${outputTail.joinToString("\n")}"))
+            }
+        }
     }
 
     private fun lowerContainsDownload(line: String): Boolean {
